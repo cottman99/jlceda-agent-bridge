@@ -355,14 +355,17 @@ class JlcedaAdapter(Adapter):
         del context
         limit = int((request.payload or {}).get("limit") or 20)
         items = list_context_refs(limit=limit, store_dir=self._effective_contexts_dir())
-        return {"contexts": items, "count": len(items)}
+        latest_id = str(items[0].get("id") or "") if items else ""
+        return {"contexts": items, "count": len(items), "latest_id": latest_id}
 
     def _execute_context_get(
         self, request: RequestEnvelope, context: AdapterContext
     ) -> dict[str, Any]:
         del context
         payload = request.payload or {}
-        refs = payload.get("refs")
+        refs = payload.get("ids")
+        if refs is None:
+            refs = payload.get("refs")
         if refs is None and payload.get("id"):
             refs = [str(payload["id"])]
         if isinstance(refs, str):
@@ -370,7 +373,7 @@ class JlcedaAdapter(Adapter):
         found, missing = get_context_refs(
             list(refs or ()), store_dir=self._effective_contexts_dir()
         )
-        return {"contexts": found, "missing": missing}
+        return {"contexts": {str(item["id"]): item for item in found}, "missing": missing}
 
     def _execute_docs_status(
         self, request: RequestEnvelope, context: AdapterContext

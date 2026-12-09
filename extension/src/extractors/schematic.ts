@@ -59,6 +59,7 @@ interface ParsedNetlistComp {
   resolvedName?: string;
   footprintName?: string;
   supplierPart?: string;
+  knownPinNumbers: Set<string>;
   pinNetByNumber: Map<string, string>;
   pinNetByName: Map<string, string>;
 }
@@ -130,18 +131,28 @@ async function parseSchNetlist(host: EdaHost): Promise<ParsedSchNetlist> {
             ? props['Supplier Part'].trim()
             : undefined;
 
+        const knownPinNumbers = new Set<string>();
         const pinNetByNumber = new Map<string, string>();
         const pinNetByName = new Map<string, string>();
+        const pinNameCounts = new Map<string, number>();
         const pinInfoMap = entry.pinInfoMap;
         if (pinInfoMap && typeof pinInfoMap === 'object') {
           for (const [pinKey, pinObj] of Object.entries<any>(pinInfoMap)) {
+            const rawNum = typeof pinObj?.number === 'string' ? pinObj.number.trim() : '';
+            const pNum = rawNum || pinKey.trim();
+            const pName = typeof pinObj?.name === 'string' ? pinObj.name.trim() : '';
             const net = typeof pinObj?.net === 'string' ? pinObj.net.trim() : '';
+            if (pNum) knownPinNumbers.add(pNum);
+            if (pName) pinNameCounts.set(pName, (pinNameCounts.get(pName) ?? 0) + 1);
             if (!net) continue;
             empty.allNets.add(net);
-            const pNum = typeof pinObj?.number === 'string' ? pinObj.number.trim() : pinKey;
-            const pName = typeof pinObj?.name === 'string' ? pinObj.name.trim() : '';
             if (pNum) pinNetByNumber.set(pNum, net);
             if (pName) pinNetByName.set(pName, net);
+          }
+          for (const [pName, count] of pinNameCounts.entries()) {
+            if (count > 1) {
+              pinNetByName.delete(pName);
+            }
           }
         }
 
@@ -155,6 +166,7 @@ async function parseSchNetlist(host: EdaHost): Promise<ParsedSchNetlist> {
           resolvedName,
           footprintName,
           supplierPart,
+          knownPinNumbers,
           pinNetByNumber,
           pinNetByName,
         };
@@ -303,9 +315,11 @@ function extractPinSummary(
     return typeof v === 'number' ? v : undefined;
   }, undefined);
 
-  let net: string | undefined =
-    (pinNumber ? nlComp?.pinNetByNumber.get(pinNumber) : undefined) ??
-    (pinName ? nlComp?.pinNetByName.get(pinName) : undefined);
+  const hasKnownPinNumber = Boolean(pinNumber && nlComp?.knownPinNumbers.has(pinNumber));
+  let net: string | undefined = pinNumber ? nlComp?.pinNetByNumber.get(pinNumber) : undefined;
+  if (!net && !hasKnownPinNumber && pinName) {
+    net = nlComp?.pinNetByName.get(pinName);
+  }
 
   if (!net) {
     net = safeCall(() => {

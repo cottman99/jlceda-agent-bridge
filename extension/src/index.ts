@@ -490,8 +490,15 @@ export async function runCopyWorkflow(
   runtimeState.lastPayload = hudPayload;
   publishHudState(host);
 
-  if (result.mode === 'connected') {
+  if (result.mode === 'connected' && result.clipboardCopied) {
     showToast(host, `已复制 ${result.contextRef.label} (${result.contextRef.uri})`, 'success', 3);
+  } else if (result.mode === 'connected') {
+    showToast(
+      host,
+      `已推送 ${result.contextRef.label}，但剪贴板写入失败，请在 HUD 中复制`,
+      'warn',
+      4,
+    );
   } else {
     showToast(
       host,

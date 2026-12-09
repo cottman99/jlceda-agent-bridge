@@ -318,7 +318,7 @@ export async function deliverContext(
             : bundle.contextRef.markdown;
         deliveryNote = clipboardCopied
           ? `已写入原生双格式剪贴板 (${bundle.contextRef.uri})`
-          : `已推送至 EDA Bridge Runtime (${bundle.contextRef.uri})`;
+          : `已推送至 EDA Bridge Runtime，但系统剪贴板写入失败，已打开 HUD 兜底复制 (${bundle.contextRef.uri})`;
         backupWritten = await writeAtomicBackupIfConfigured(host, settings, bundle);
       } else {
         deliveryNote = `Runtime 返回 HTTP ${resp?.status ?? 'error'}，已自动降级为独立模式`;
@@ -352,7 +352,7 @@ export async function deliverContext(
   };
 
   let hudOpened = false;
-  if (mode === 'standalone' || options.openHudOnConnected) {
+  if (mode === 'standalone' || !clipboardCopied || options.openHudOnConnected) {
     hudOpened = await openHudIFrame(host);
   }
   publishHudPayload(host, hudPayload);

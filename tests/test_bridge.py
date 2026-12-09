@@ -247,16 +247,41 @@ def test_runtime_adapter_core_operations(tmp_path: Path) -> None:
     assert resp_code.status == "completed"
     assert resp_code.data["action"] == "eval_js"
 
-    # context.get resolves it
+    # context.get resolves via runtime wire contract (`ids` -> dict keyed by id)
     resp_ctx = rt.execute(
+        RequestEnvelope(
+            operation="context.get",
+            target={"eda": "jlceda"},
+            payload={"ids": [cap["id"], "dead00"]},
+        )
+    )
+    assert resp_ctx.status == "completed"
+    assert isinstance(resp_ctx.data["contexts"], dict)
+    assert cap["id"] in resp_ctx.data["contexts"]
+    assert resp_ctx.data["contexts"][cap["id"]]["uri"] == cap["uri"]
+    assert resp_ctx.data["missing"] == ["dead00"]
+
+    # Legacy `refs` payload also stays supported and returns the same dict shape
+    resp_ctx_refs = rt.execute(
         RequestEnvelope(
             operation="context.get",
             target={"eda": "jlceda"},
             payload={"refs": [cap["uri"]]},
         )
     )
-    assert resp_ctx.status == "completed"
-    assert len(resp_ctx.data["contexts"]) == 1
+    assert resp_ctx_refs.status == "completed"
+    assert cap["id"] in resp_ctx_refs.data["contexts"]
+
+    # context.list includes latest_id for remote mirroring parity
+    resp_list = rt.execute(
+        RequestEnvelope(
+            operation="context.list",
+            target={"eda": "jlceda"},
+            payload={"limit": 5},
+        )
+    )
+    assert resp_list.status == "completed"
+    assert resp_list.data["latest_id"] == cap["id"]
 
     # eda.live_patch (highlight) + rollback (clear_markers)
     resp_patch = rt.execute(
@@ -307,3 +332,60 @@ def test_cli_extension_info(capsys: Any) -> None:
     assert rc == 0
     out = json.loads(capsys.readouterr().out)
     assert "extension_dir" in out
+
+
+def test_control_plane_resolves_jlceda_context_with_empty_cache(tmp_path: Path) -> None:
+    from eda_bridge_runtime.connections import ConnectionRegistry, ConnectionSpec
+    from eda_bridge_runtime.control_plane import ControlPlane
+
+    client = _FakeCliClient()
+    rt = build_runtime(
+        tmp_path / "ledger.sqlite3",
+        client=client,  # type: ignore[arg-type]
+        contexts_path=tmp_path / "jlceda-contexts",
+        runtime_path=tmp_path / "runtime",
+        installations_fn=lambda: [{"root": str(tmp_path), "version": "4.1.126"}],
+    )
+    stored = write_context_ref(
+        {
+            "id": "abc123",
+            "eda": "jlceda",
+            "scope": "selection",
+            "target": {"document_name": "MainSch", "eda_version": "4.1.126"},
+            "selection": [{"kind": "component", "id": "e1", "name": "U1"}],
+            "summary": "[JLCEDA:SCH] U1",
+        },
+        store_dir=tmp_path / "jlceda-contexts",
+    )
+
+    class _InProcessTransport:
+        def request(self, envelope: RequestEnvelope, *, timeout_seconds: float | None = None):
+            del timeout_seconds
+            return rt.execute(envelope)
+
+        def close(self) -> None:
+            return None
+
+    reg = ConnectionRegistry(tmp_path / "connections.json")
+    reg.upsert(
+        ConnectionSpec(
+            connection_id="local-jlceda",
+            eda="jlceda",
+            kind="local",
+            command=("python", "-m", "jlceda_agent_bridge", "runtime", "serve"),
+        )
+    )
+    cp = ControlPlane(
+        reg,
+        state_dir=tmp_path / "cp-state",
+        transport_factory=lambda _spec: _InProcessTransport(),
+        local_context_dirs=(),
+    )
+    try:
+        resolved = cp.resolve_contexts(["eda://c/abc123"])
+        assert resolved["missing"] == []
+        assert len(resolved["contexts"]) == 1
+        assert resolved["contexts"][0]["id"] == stored["id"]
+        assert resolved["contexts"][0]["connection_id"] == "local-jlceda"
+    finally:
+        cp.close()

@@ -375,7 +375,37 @@
       };
 
       let lastPayload = null;
+      let lastSettings = null;
       let settingsOpen = false;
+      let settingsDirty = false;
+      let settingsHydrated = false;
+
+      function syncSettingsInputs(settings) {
+        if (!settings) return;
+        els.optMode.value = settings.outputMode || 'auto';
+        els.optUrl.value = settings.runtimeUrl || 'http://127.0.0.1:18765';
+        els.optToken.value = settings.runtimeToken || '';
+        els.optAutoDiscover.checked = Boolean(settings.autoDiscoverRuntime);
+        els.optAutoMenus.checked = Boolean(settings.autoRegisterRightClickMenus);
+        els.optV4LibMenu.checked = Boolean(settings.enableV4BottomLibraryMenu);
+      }
+
+      for (const inputEl of [
+        els.optMode,
+        els.optUrl,
+        els.optToken,
+        els.optAutoDiscover,
+        els.optAutoMenus,
+        els.optV4LibMenu,
+      ]) {
+        if (!inputEl) continue;
+        inputEl.addEventListener('input', () => {
+          settingsDirty = true;
+        });
+        inputEl.addEventListener('change', () => {
+          settingsDirty = true;
+        });
+      }
 
       function getBus() {
         try {
@@ -404,7 +434,12 @@
       }
 
       function toggleSettings(forceOpen) {
-        settingsOpen = typeof forceOpen === 'boolean' ? forceOpen : !settingsOpen;
+        const nextOpen = typeof forceOpen === 'boolean' ? forceOpen : !settingsOpen;
+        if (nextOpen && !settingsOpen && !settingsDirty && lastSettings) {
+          syncSettingsInputs(lastSettings);
+          settingsHydrated = true;
+        }
+        settingsOpen = nextOpen;
         els.settingsPanel.classList.toggle('open', settingsOpen);
         els.mainPanel.classList.toggle('hidden', settingsOpen);
       }
@@ -479,7 +514,11 @@
         }
 
         if (payload.autoCopy) {
-          const ok = await copyTextGuaranteed(els.previewBox.value, null);
+          const copyText = isConnected
+            ? payload.copyLink || payload.contextRef.markdown || els.previewBox.value
+            : els.previewBox.value;
+          const copyHtml = isConnected ? payload.codexMentionHtml || null : null;
+          const ok = await copyTextGuaranteed(copyText, copyHtml);
           if (ok) {
             setStatus('✓ 已自动复制到剪贴板 · ' + payload.contextRef.label, 'ok');
           } else {
@@ -500,16 +539,15 @@
           els.selectionPill.textContent = state.selection.pillText;
         }
         if (state.settings) {
-          els.optMode.value = state.settings.outputMode || 'auto';
-          els.optUrl.value = state.settings.runtimeUrl || 'http://127.0.0.1:18765';
-          els.optToken.value = state.settings.runtimeToken || '';
-          els.optAutoDiscover.checked = Boolean(state.settings.autoDiscoverRuntime);
-          els.optAutoMenus.checked = Boolean(state.settings.autoRegisterRightClickMenus);
-          els.optV4LibMenu.checked = Boolean(state.settings.enableV4BottomLibraryMenu);
+          lastSettings = state.settings;
+          if (!settingsDirty && (!settingsOpen || !settingsHydrated)) {
+            syncSettingsInputs(state.settings);
+            settingsHydrated = true;
+          }
         }
         if (state.initialTab === 'settings') {
           toggleSettings(true);
-        } else if (state.initialTab === 'main' && !lastPayload) {
+        } else if (state.initialTab === 'main' && !lastPayload && !settingsOpen && !settingsDirty) {
           toggleSettings(false);
         }
         if (state.lastPayload && (!lastPayload || lastPayload.copiedAt !== state.lastPayload.copiedAt)) {
@@ -565,15 +603,18 @@
       });
 
       els.btnSaveSettings.addEventListener('click', () => {
+        settingsDirty = false;
+        const nextSettings = {
+          outputMode: els.optMode.value,
+          runtimeUrl: els.optUrl.value.trim() || 'http://127.0.0.1:18765',
+          runtimeToken: els.optToken.value.trim(),
+          autoDiscoverRuntime: els.optAutoDiscover.checked,
+          autoRegisterRightClickMenus: els.optAutoMenus.checked,
+          enableV4BottomLibraryMenu: els.optV4LibMenu.checked,
+        };
+        lastSettings = nextSettings;
         sendCommand('save_settings', {
-          settings: {
-            outputMode: els.optMode.value,
-            runtimeUrl: els.optUrl.value.trim() || 'http://127.0.0.1:18765',
-            runtimeToken: els.optToken.value.trim(),
-            autoDiscoverRuntime: els.optAutoDiscover.checked,
-            autoRegisterRightClickMenus: els.optAutoMenus.checked,
-            enableV4BottomLibraryMenu: els.optV4LibMenu.checked,
-          },
+          settings: nextSettings,
         });
         setStatus('✓ 设置已保存', 'ok');
         toggleSettings(false);

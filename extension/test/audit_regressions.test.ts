@@ -1,5 +1,7 @@
+import fs from 'node:fs';
+import path from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { discoverRuntimeConfig, openHudIFrame } from '../src/bridge';
+import { discoverRuntimeConfig, openHudIFrame, saveBridgeSettings } from '../src/bridge';
 import { extractPcbContext } from '../src/extractors/pcb';
 import { extractSchematicContext } from '../src/extractors/schematic';
 import { formatContextBundle } from '../src/formatter';
@@ -7,6 +9,7 @@ import {
   activate,
   captureCurrentContext,
   resetRuntimeStateForTesting,
+  runCopyWorkflow,
 } from '../src/index';
 import { setEdaOverrideForTesting } from '../src/env';
 import { DEFAULT_BRIDGE_SETTINGS } from '../src/types';
@@ -254,5 +257,136 @@ describe('Audit regressions verified against live JLCEDA Pro V4.1.126', () => {
     expect(pcbSelCalled).toBe(false);
     expect(bundle.contextRef.editor).toBe('project');
     expect(bundle.contextRef.eda).toBe('jlceda');
+  });
+
+  it('never fabricates nets for unconnected pins sharing a duplicate pin name', async () => {
+    const { eda } = createMockEda({ documentType: 1, sheetName: 'PowerSheet' });
+    const comp = {
+      getState_PrimitiveType: () => 'Component',
+      getState_PrimitiveId: () => 'comp_u1',
+      getState_UniqueId: () => 'gge_u1',
+      getState_Designator: () => 'U1',
+      getState_Name: () => 'LDO_DUAL_VDD',
+      getState_ComponentType: () => 'part',
+      getState_X: () => 100,
+      getState_Y: () => 100,
+    };
+    const pins = [
+      {
+        getState_PrimitiveType: () => 'ComponentPin',
+        getState_PrimitiveId: () => 'p1',
+        getState_PinNumber: () => '1',
+        getState_PinName: () => 'VDD',
+        getState_X: () => 80,
+        getState_Y: () => 100,
+      },
+      {
+        getState_PrimitiveType: () => 'ComponentPin',
+        getState_PrimitiveId: () => 'p2',
+        getState_PinNumber: () => '2',
+        getState_PinName: () => 'VDD',
+        getState_X: () => 120,
+        getState_Y: () => 100,
+      },
+    ];
+    eda.sch_SelectControl = {
+      getAllSelectedPrimitives: async () => [comp],
+      getAllSelectedPrimitives_PrimitiveId: async () => ['comp_u1'],
+    } as any;
+    eda.sch_PrimitiveComponent = {
+      getAll: async () => [comp],
+      getAllPinsByPrimitiveId: async () => pins,
+    } as any;
+    eda.sch_PrimitiveWire = { getAll: async () => [] } as any;
+    eda.sch_Netlist = {
+      getNetlist: async () =>
+        JSON.stringify({
+          version: '2.0.0',
+          components: {
+            gge_u1: {
+              props: { 'Unique ID': 'gge_u1', Designator: 'U1', DeviceName: 'LDO_DUAL_VDD' },
+              pinInfoMap: {
+                '1': { name: 'VDD', number: '1', net: 'VCC' },
+                '2': { name: 'VDD', number: '2', net: '' },
+              },
+            },
+          },
+          designRule: { netRule: { VCC: {} } },
+        }),
+    } as any;
+
+    const ctx = await extractSchematicContext(eda, {
+      documentType: 'schematic(1)',
+      name: 'PowerSheet',
+      isSymbolEditor: false,
+    });
+
+    const u1 = ctx.sch!.components[0];
+    expect(u1.pins.find((p) => p.pinNumber === '1')?.net).toBe('VCC');
+    expect(u1.pins.find((p) => p.pinNumber === '2')?.net).toBeUndefined();
+
+    const bundle = formatContextBundle(ctx);
+    expect(bundle.standaloneText).toContain('1:VDD=VCC');
+    expect(bundle.standaloneText).not.toContain('2:VDD=VCC');
+  });
+
+  it('opens HUD fallback and warns instead of reporting copied when runtime clipboard write fails', async () => {
+    resetRuntimeStateForTesting();
+    const { eda, calls } = createMockEda({ externalPermissionEnabled: true });
+    let iframeOpens = 0;
+
+    await saveBridgeSettings(eda, {
+      outputMode: 'connected',
+      runtimeUrl: 'http://127.0.0.1:18765',
+      runtimeToken: 'tok-123',
+      autoDiscoverRuntime: false,
+    });
+    eda.sys_IFrame = {
+      isIFrameAlreadyExist: async () => false,
+      openIFrame: async () => {
+        iframeOpens += 1;
+        return true;
+      },
+    } as any;
+    eda.sys_ClientUrl = {
+      request: async () => ({
+        ok: true,
+        status: 200,
+        json: async () => ({
+          clipboard_copied: false,
+          copy_link: '[JLCEDA · Sheet1](eda://c/abc123)',
+        }),
+      }),
+    } as any;
+
+    try {
+      const result = await runCopyWorkflow(eda);
+      expect(result.mode).toBe('connected');
+      expect(result.deliveredToRuntime).toBe(true);
+      expect(result.clipboardCopied).toBe(false);
+      expect(result.hudOpened).toBe(true);
+      expect(iframeOpens).toBe(1);
+      expect(
+        calls.toasts.some((t) => t.level === 'warn' && t.message.includes('剪贴板写入失败')),
+      ).toBe(true);
+      expect(calls.toasts.some((t) => t.message.startsWith('已复制'))).toBe(false);
+      expect(
+        calls.messageBusPublished.some(
+          (p) => p.topic.endsWith('payload') && p.message?.autoCopy === true,
+        ),
+      ).toBe(true);
+    } finally {
+      resetRuntimeStateForTesting();
+    }
+  });
+
+  it('preserves dirty HUD settings inputs across state refreshes', () => {
+    const hudHtml = fs.readFileSync(
+      path.resolve(__dirname, '..', 'iframe', 'hud.html'),
+      'utf8',
+    );
+    expect(hudHtml).toContain('let settingsDirty = false;');
+    expect(hudHtml).toContain('if (!settingsDirty && (!settingsOpen || !settingsHydrated))');
+    expect(hudHtml).toContain('settingsDirty = false;');
   });
 });
