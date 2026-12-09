@@ -509,9 +509,19 @@
         }
         if (state.initialTab === 'settings') {
           toggleSettings(true);
+        } else if (state.initialTab === 'main' && !lastPayload) {
+          toggleSettings(false);
         }
-        if (state.lastPayload && !lastPayload) {
-          void applyPayload(Object.assign({}, state.lastPayload, { autoCopy: false }));
+        if (state.lastPayload && (!lastPayload || lastPayload.copiedAt !== state.lastPayload.copiedAt)) {
+          const ageMs = Date.now() - Date.parse(state.lastPayload.copiedAt || '');
+          const shouldAutoCopy = Boolean(
+            state.lastPayload.autoCopy &&
+              !state.lastPayload.clipboardCopied &&
+              Number.isFinite(ageMs) &&
+              ageMs >= 0 &&
+              ageMs < 10000,
+          );
+          void applyPayload(Object.assign({}, state.lastPayload, { autoCopy: shouldAutoCopy }));
         }
       }
 

@@ -153,10 +153,15 @@ function escapeHtml(text: string): string {
     .replace(/'/g, '&#39;');
 }
 
-export function buildCodexResourceMentionHtml(contextRef: EdaContextRefV1): string {
+export function buildCodexResourceMentionHtml(
+  contextRef: EdaContextRefV1,
+  serverName = 'eda-bridge-runtime',
+): string {
   const uri = escapeHtml(contextRef.uri);
-  const label = escapeHtml(contextRef.label);
-  return `<span data-type="resourceMention" data-id="${uri}" data-uri="${uri}" data-label="${label}"><a href="${uri}">${label}</a></span>`;
+  const server = escapeHtml(serverName);
+  const title = escapeHtml(contextRef.label);
+  const inner = escapeHtml(contextRef.markdown);
+  return `<span resource-mention-resource-uri="${uri}" resource-mention-server="${server}" resource-mention-title="${title}">${inner}</span>`;
 }
 
 function mapDomainToEdaId(domain: EditorDomain): EdaPlatformId {
@@ -398,7 +403,10 @@ function formatPcbLines(docName: string, pcb: PcbExtractedData): string[] {
   if (pcb.pads.length > 0) {
     const padStr = pcb.pads
       .slice(0, 6)
-      .map((p) => `${p.padNumber}(${p.net || '-'},${p.layer}${p.shape ? `,${p.shape}` : ''})`)
+      .map((p) => {
+        const padTag = p.parentDesignator ? `${p.parentDesignator}.${p.padNumber}` : p.padNumber;
+        return `${padTag}(${p.net || '-'},${p.layer}${p.shape ? `,${p.shape}` : ''})`;
+      })
       .join(', ');
     lines.push(`- Pads (${pcb.pads.length}): ${padStr}`);
   }

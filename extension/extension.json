@@ -8,10 +8,10 @@
   "engines": {
     "eda": "^2.2.0"
   },
-  "license": "Apache-2.0",
+  "license": "MIT",
   "repository": {
     "type": "extension-store",
-    "url": "https://github.com/pfli/jlceda-agent-bridge"
+    "url": "https://github.com/cottman99/jlceda-agent-bridge"
   },
   "categories": "AI",
   "keywords": [
@@ -27,8 +27,8 @@
   "images": {
     "logo": "./images/logo.png"
   },
-  "homepage": "https://github.com/pfli/jlceda-agent-bridge",
-  "bugs": "https://github.com/pfli/jlceda-agent-bridge/issues",
+  "homepage": "https://github.com/cottman99/jlceda-agent-bridge",
+  "bugs": "https://github.com/cottman99/jlceda-agent-bridge/issues",
   "activationEvents": {},
   "entry": "./dist/index",
   "dependentExtensions": {},
@@ -39,6 +39,7 @@
         "title": "Copy for AI",
         "menuItems": [
           { "id": "homeCopyForAi", "title": "Copy for AI (当前选区)", "registerFn": "copyForAi" },
+          { "id": "homeCopyForAiLibrary", "title": "Copy for AI (底部库选中项)", "registerFn": "copyForAiLibrary" },
           { "id": "homeCopyForAiWithImage", "title": "Copy for AI (+局部截图)", "registerFn": "copyForAiWithImage" },
           { "id": "homeCopyForAiWithDrc", "title": "Copy for AI (+关联 DRC/ERC)", "registerFn": "copyForAiWithDrc" },
           null,
@@ -54,6 +55,7 @@
         "title": "Copy for AI",
         "menuItems": [
           { "id": "schCopyForAi", "title": "Copy for AI (当前选区)", "registerFn": "copyForAi" },
+          { "id": "schCopyForAiLibrary", "title": "Copy for AI (底部库选中项)", "registerFn": "copyForAiLibrary" },
           { "id": "schCopyForAiWithImage", "title": "Copy for AI (+局部截图)", "registerFn": "copyForAiWithImage" },
           { "id": "schCopyForAiWithDrc", "title": "Copy for AI (+关联 DRC/ERC)", "registerFn": "copyForAiWithDrc" },
           null,
@@ -69,6 +71,7 @@
         "title": "Copy for AI",
         "menuItems": [
           { "id": "pcbCopyForAi", "title": "Copy for AI (当前选区)", "registerFn": "copyForAi" },
+          { "id": "pcbCopyForAiLibrary", "title": "Copy for AI (底部库选中项)", "registerFn": "copyForAiLibrary" },
           { "id": "pcbCopyForAiWithImage", "title": "Copy for AI (+局部截图)", "registerFn": "copyForAiWithImage" },
           { "id": "pcbCopyForAiWithDrc", "title": "Copy for AI (+关联 DRC/ERC)", "registerFn": "copyForAiWithDrc" },
           null,

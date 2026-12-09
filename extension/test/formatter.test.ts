@@ -124,9 +124,15 @@ describe('Formatter & eda.context-ref/v1 contract', () => {
     expect(bundle2.contextRef.id).toBe(bundle.contextRef.id);
     expect(bundle2.fingerprint).toBe(bundle.fingerprint);
 
-    // Codex resourceMention HTML helper
-    expect(bundle.codexMentionHtml).toContain('data-type="resourceMention"');
-    expect(bundle.codexMentionHtml).toContain(bundle.contextRef.uri);
+    // Codex resourceMention HTML helper (matches eda-bridge-runtime/clipboard.py spec)
+    expect(bundle.codexMentionHtml).toContain(
+      `resource-mention-resource-uri="${bundle.contextRef.uri}"`,
+    );
+    expect(bundle.codexMentionHtml).toContain('resource-mention-server="eda-bridge-runtime"');
+    expect(bundle.codexMentionHtml).toContain(
+      `resource-mention-title="${bundle.contextRef.label}"`,
+    );
+    expect(bundle.codexMentionHtml).toContain(bundle.contextRef.markdown);
   });
 
   it('strictly clamps verbose multi-component selections below 350 tokens', () => {

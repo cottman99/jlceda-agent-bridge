@@ -29,9 +29,10 @@ describe('Dual-version shortcut & feature-detected right-click menu registration
     expect(menuRes.pcbHooksRegistered).toBe(15);
     expect(menuRes.sysHooksRegistered).toBe(7);
     expect(menuRes.totalRightClickHooks).toBe(46);
-    expect(calls.schMenuInserts).toHaveLength(24);
-    expect(calls.pcbMenuInserts).toHaveLength(15);
-    expect(calls.sysMenuInserts).toHaveLength(7);
+    // Each target gets 2 insertions: primary 1-click Copy for AI (mode:'start') + More submenu (mode:'end')
+    expect(calls.schMenuInserts).toHaveLength(48);
+    expect(calls.pcbMenuInserts).toHaveLength(30);
+    expect(calls.sysMenuInserts).toHaveLength(14);
   });
 
   it('has zero crashes on EDA V4.1 where sch_RightClickMenu & pcb_RightClickMenu are undefined', async () => {

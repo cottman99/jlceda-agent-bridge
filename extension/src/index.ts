@@ -46,7 +46,8 @@ export const EXTENSION_VERSION = '0.6.0';
 
 const SYMBOL_DOC_TYPES = new Set<number>([2, 7, 17, 18, 19, 20, 21, 22, 25, 32]);
 const SCH_DOC_TYPES = new Set<number>([1, 8, 9]);
-const PCB_DOC_TYPES = new Set<number>([3, 12, 15]);
+const PCB_DOC_TYPES = new Set<number>([3]);
+const PCB_PREVIEW_DOC_TYPES = new Set<number>([12, 15]);
 const FOOTPRINT_DOC_TYPES = new Set<number>([4]);
 
 interface ExtensionRuntimeState {
@@ -90,6 +91,9 @@ function describeDocumentType(docType: number | undefined): {
   if (SCH_DOC_TYPES.has(docType)) return { domain: 'sch', label: `schematic(${docType})` };
   if (SYMBOL_DOC_TYPES.has(docType)) return { domain: 'symbol', label: `symbol(${docType})` };
   if (PCB_DOC_TYPES.has(docType)) return { domain: 'pcb', label: `pcb(${docType})` };
+  if (PCB_PREVIEW_DOC_TYPES.has(docType)) {
+    return { domain: 'project', label: docType === 15 ? 'pcb_3d_preview(15)' : 'pcb_2d_preview(12)' };
+  }
   if (FOOTPRINT_DOC_TYPES.has(docType)) return { domain: 'footprint', label: `footprint(${docType})` };
   if (docType === -1) return { domain: 'project', label: 'home' };
   if (docType === 0) return { domain: 'project', label: 'blank' };
@@ -201,6 +205,25 @@ export async function captureCurrentContext(
         projectUuid: meta.projectUuid,
         projectName: meta.projectName,
       });
+    }
+  }
+
+  // If user captured a blank canvas overview while a bottom-panel library item is highlighted,
+  // do NOT silently hijack the overview with stale library state, but surface a clear hint.
+  if (
+    extracted &&
+    !options.preferLibrary &&
+    extracted.selection.count === 0 &&
+    (extracted.sch?.kind === 'sch_overview' || extracted.pcb?.kind === 'pcb_overview')
+  ) {
+    const libRow = await safeAsync(
+      () => host.lib_SelectControl?.getSelectedLibraryRowInfo?.() ?? Promise.resolve(undefined),
+      undefined,
+    );
+    if (libRow?.uuid) {
+      extracted.warnings.push(
+        'Canvas selection is empty (captured sheet/board overview). A bottom-panel library item is also selected; use "Copy for AI (底部库选中项)" to capture that library item explicitly.',
+      );
     }
   }
 
@@ -401,6 +424,7 @@ async function handleHudCommand(host: EdaHost, msg: HudCommandMessage): Promise<
     case 'hud_ready': {
       runtimeState.lastSelection = await computeQuickSelectionBadge(host);
       publishHudState(host);
+      runtimeState.initialHudTab = 'main';
       break;
     }
     case 'refresh_selection': {
@@ -462,6 +486,7 @@ export async function runCopyWorkflow(
     openHudOnConnected: false,
   });
 
+  runtimeState.initialHudTab = 'main';
   runtimeState.lastPayload = hudPayload;
   publishHudState(host);
 
@@ -526,20 +551,31 @@ export async function runRegisterRightClickMenus(
 }
 
 function wireLiveEvents(host: EdaHost): void {
-  try {
-    host.sch_Event?.addMouseEventListener?.('jlceda_copy_for_ai_sch_sel', 'all', () => {
-      void handleThrottledSelectionUpdate(host);
-    });
-  } catch {
-    // Expected when invoked outside extension event sandbox.
-  }
+  // Subscribe ONLY to selection change events (never 'all', which fires on every PCB mouse move!).
+  for (const evType of ['selected', 'clearSelected'] as const) {
+    try {
+      host.sch_Event?.addMouseEventListener?.(
+        `jlceda_copy_for_ai_sch_${evType}`,
+        evType as ESCH_MouseEventType,
+        () => {
+          void handleThrottledSelectionUpdate(host);
+        },
+      );
+    } catch {
+      // Expected when invoked outside extension event sandbox.
+    }
 
-  try {
-    host.pcb_Event?.addMouseEventListener?.('jlceda_copy_for_ai_pcb_sel', 'all', () => {
-      void handleThrottledSelectionUpdate(host);
-    });
-  } catch {
-    // Expected when invoked outside extension event sandbox.
+    try {
+      host.pcb_Event?.addMouseEventListener?.(
+        `jlceda_copy_for_ai_pcb_${evType}`,
+        evType as EPCB_MouseEventType,
+        () => {
+          void handleThrottledSelectionUpdate(host);
+        },
+      );
+    } catch {
+      // Expected when invoked outside extension event sandbox.
+    }
   }
 
   try {

@@ -144,20 +144,23 @@ export async function registerCopyShortcut(
   return { ok: false, api: 'unavailable', error: 'No shortcut registration method available' };
 }
 
-function buildV5MenuItem(idPrefix: string, isLibraryPanel: boolean): ISYS_RightClickMenuItem {
+function buildV5PrimaryMenuItem(idPrefix: string, isLibraryPanel: boolean): ISYS_RightClickMenuItem {
   return {
-    id: `${idPrefix}_copyForAiRoot`,
-    title: 'Copy for AI',
+    id: `${idPrefix}_copyForAi`,
+    title: isLibraryPanel ? 'Copy for AI (当前器件/库项)' : 'Copy for AI',
+    hotkeyText: isLibraryPanel ? undefined : 'Ctrl+Shift+C',
+    action: {
+      type: 'extensionCommand',
+      registerFn: isLibraryPanel ? 'copyForAiLibrary' : 'copyForAi',
+    },
+  };
+}
+
+function buildV5MoreMenuItem(idPrefix: string, isLibraryPanel: boolean): ISYS_RightClickMenuItem {
+  return {
+    id: `${idPrefix}_copyForAiMore`,
+    title: 'Copy for AI 更多',
     menuItems: [
-      {
-        id: `${idPrefix}_copyForAi`,
-        title: isLibraryPanel ? 'Copy for AI (当前器件/库项)' : 'Copy for AI (当前选区)',
-        hotkeyText: 'Ctrl+Shift+C',
-        action: {
-          type: 'extensionCommand',
-          registerFn: isLibraryPanel ? 'copyForAiLibrary' : 'copyForAi',
-        },
-      },
       {
         id: `${idPrefix}_copyForAiWithImage`,
         title: 'Copy for AI (+局部截图)',
@@ -174,6 +177,18 @@ function buildV5MenuItem(idPrefix: string, isLibraryPanel: boolean): ISYS_RightC
           registerFn: 'copyForAiWithDrc',
         },
       },
+      ...(isLibraryPanel
+        ? []
+        : [
+            {
+              id: `${idPrefix}_copyForAiLibrary`,
+              title: 'Copy for AI (底部库选中项)',
+              action: {
+                type: 'extensionCommand' as const,
+                registerFn: 'copyForAiLibrary',
+              },
+            },
+          ]),
       null,
       {
         id: `${idPrefix}_openHud`,
@@ -231,20 +246,26 @@ export async function registerNativeRightClickMenus(
   let permissionBlocked = false;
   const errors: string[] = [];
 
-  const insertPos: ISYS_RightClickMenuItemPosition = { mode: 'end' };
+  const primaryInsertPos: ISYS_RightClickMenuItemPosition = { mode: 'start' };
+  const moreInsertPos: ISYS_RightClickMenuItemPosition = { mode: 'end' };
 
   if (v5Supported) {
-    // 1. SCH domain (24 targets)
+    // 1. SCH domain (24 targets) — 1-click Copy for AI at top + secondary submenu at end
     if (typeof host.sch_RightClickMenu?.insertMenuItem === 'function') {
       for (const target of SCH_RIGHT_CLICK_TARGETS) {
         if (permissionBlocked) break;
         try {
-          const ok = await host.sch_RightClickMenu.insertMenuItem(
+          const okPrimary = await host.sch_RightClickMenu.insertMenuItem(
             target,
-            buildV5MenuItem(`sch_${String(target)}`, false),
-            insertPos,
+            buildV5PrimaryMenuItem(`sch_${String(target)}`, false),
+            primaryInsertPos,
           );
-          if (ok) schHooksRegistered += 1;
+          await host.sch_RightClickMenu.insertMenuItem(
+            target,
+            buildV5MoreMenuItem(`sch_${String(target)}`, false),
+            moreInsertPos,
+          );
+          if (okPrimary) schHooksRegistered += 1;
         } catch (err) {
           if (isExternalPermissionError(err)) {
             permissionBlocked = true;
@@ -259,12 +280,17 @@ export async function registerNativeRightClickMenus(
       for (const target of PCB_RIGHT_CLICK_TARGETS) {
         if (permissionBlocked) break;
         try {
-          const ok = await host.pcb_RightClickMenu.insertMenuItem(
+          const okPrimary = await host.pcb_RightClickMenu.insertMenuItem(
             target,
-            buildV5MenuItem(`pcb_${String(target)}`, false),
-            insertPos,
+            buildV5PrimaryMenuItem(`pcb_${String(target)}`, false),
+            primaryInsertPos,
           );
-          if (ok) pcbHooksRegistered += 1;
+          await host.pcb_RightClickMenu.insertMenuItem(
+            target,
+            buildV5MoreMenuItem(`pcb_${String(target)}`, false),
+            moreInsertPos,
+          );
+          if (okPrimary) pcbHooksRegistered += 1;
         } catch (err) {
           if (isExternalPermissionError(err)) {
             permissionBlocked = true;
@@ -279,12 +305,17 @@ export async function registerNativeRightClickMenus(
       for (const target of SYS_RIGHT_CLICK_TARGETS) {
         if (permissionBlocked) break;
         try {
-          const ok = await host.sys_RightClickMenu.insertMenuItem(
+          const okPrimary = await host.sys_RightClickMenu.insertMenuItem(
             target,
-            buildV5MenuItem(`sys_${String(target)}`, true),
-            insertPos,
+            buildV5PrimaryMenuItem(`sys_${String(target)}`, true),
+            primaryInsertPos,
           );
-          if (ok) sysHooksRegistered += 1;
+          await host.sys_RightClickMenu.insertMenuItem(
+            target,
+            buildV5MoreMenuItem(`sys_${String(target)}`, true),
+            moreInsertPos,
+          );
+          if (okPrimary) sysHooksRegistered += 1;
         } catch (err) {
           if (isExternalPermissionError(err)) {
             permissionBlocked = true;

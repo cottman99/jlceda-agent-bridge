@@ -89,10 +89,41 @@ export async function discoverRuntimeConfig(
     return undefined;
   }
 
-  const candidatePaths = [
-    '~/.eda-bridge-runtime/vnext-server.json',
-    '.eda-bridge-runtime/vnext-server.json',
-  ];
+  const candidatePaths: string[] = [];
+  const pushUnique = (p: string | undefined) => {
+    if (p && !candidatePaths.includes(p)) candidatePaths.push(p);
+  };
+
+  // Derive absolute user-home candidates on Windows/macOS/Linux from JLCEDA filesystem helpers
+  // because JLCEDA's sys_FileSystem.readFileFromFileSystem does not expand `~` on Windows.
+  const docsPath = await safeAsync<string | undefined>(
+    () => host.sys_FileSystem?.getDocumentsPath?.() ?? Promise.resolve(undefined),
+    undefined,
+  );
+  if (typeof docsPath === 'string' && docsPath.trim()) {
+    const normalized = docsPath.trim().replace(/[\\/]+$/, '');
+    const parent = normalized.replace(/[\\/][^\\/]+$/, '');
+    if (parent && parent !== normalized) {
+      const sep = parent.includes('\\') ? '\\' : '/';
+      pushUnique(`${parent}${sep}.eda-bridge-runtime${sep}vnext-server.json`);
+    }
+    const winUserMatch = normalized.match(/^([A-Za-z]:[\\/]Users[\\/][^\\/]+)/i);
+    if (winUserMatch) {
+      pushUnique(`${winUserMatch[1]}\\.eda-bridge-runtime\\vnext-server.json`);
+    }
+  }
+  const edaPath = await safeAsync<string | undefined>(
+    () => host.sys_FileSystem?.getEdaPath?.() ?? Promise.resolve(undefined),
+    undefined,
+  );
+  if (typeof edaPath === 'string') {
+    const winUserMatch = edaPath.match(/^([A-Za-z]:[\\/]Users[\\/][^\\/]+)/i);
+    if (winUserMatch) {
+      pushUnique(`${winUserMatch[1]}\\.eda-bridge-runtime\\vnext-server.json`);
+    }
+  }
+  pushUnique('~/.eda-bridge-runtime/vnext-server.json');
+  pushUnique('.eda-bridge-runtime/vnext-server.json');
 
   for (const uri of candidatePaths) {
     try {
@@ -101,6 +132,7 @@ export async function discoverRuntimeConfig(
       const text = await file.text();
       const parsed = JSON.parse(text) as Record<string, unknown>;
       const urlRaw =
+        parsed.api_url ??
         parsed.url ??
         parsed.base_url ??
         (parsed.port ? `http://127.0.0.1:${String(parsed.port)}` : undefined);
@@ -112,9 +144,11 @@ export async function discoverRuntimeConfig(
           source: 'vnext-server.json',
         };
       }
-    } catch {
-      // Stop silently on missing file or permission error.
-      break;
+    } catch (err) {
+      if (isExternalPermissionError(err)) {
+        break;
+      }
+      // Continue trying remaining candidate paths if this specific path does not exist.
     }
   }
 
@@ -124,6 +158,22 @@ export async function discoverRuntimeConfig(
 export async function openHudIFrame(host: EdaHost): Promise<boolean> {
   if (!host.sys_IFrame?.openIFrame) {
     return false;
+  }
+  if (
+    typeof host.sys_IFrame.isIFrameAlreadyExist === 'function' &&
+    typeof host.sys_IFrame.showIFrame === 'function'
+  ) {
+    const exists = await safeAsync(
+      () => Promise.resolve(host.sys_IFrame!.isIFrameAlreadyExist!(HUD_IFRAME_ID)),
+      false,
+    );
+    if (exists) {
+      const shown = await safeAsync(
+        () => Promise.resolve(host.sys_IFrame!.showIFrame!(HUD_IFRAME_ID)),
+        false,
+      );
+      if (shown) return true;
+    }
   }
   return safeAsync(
     () =>

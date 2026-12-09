@@ -255,6 +255,8 @@ export interface PcbComponentSummary {
 export interface PcbPadSummary {
   primitiveId: string;
   padNumber: string;
+  parentComponentId?: string;
+  parentDesignator?: string;
   net?: string;
   layer: string;
   xMm: number;

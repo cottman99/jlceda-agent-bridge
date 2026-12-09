@@ -153,15 +153,28 @@ function formatMaskExpansion(mask: any): string | undefined {
   return parts.length > 0 ? parts.join('/') : undefined;
 }
 
+function matchesIdentifierToken(text: string, token: string): boolean {
+  const clean = token.trim();
+  if (!clean || !text) return false;
+  const escaped = clean.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  const pattern = new RegExp(`(?<![A-Za-z0-9_])${escaped}(?![A-Za-z0-9_])`);
+  return pattern.test(text);
+}
+
 function extractPad(pad: any, layerMap: Map<number, string>): { summary: PcbPadSummary; xMil: number; yMil: number } {
   const xMil = safeCall(() => Number(pad?.getState_X?.() ?? 0), 0);
   const yMil = safeCall(() => Number(pad?.getState_Y?.() ?? 0), 0);
+  const parentComponentId = safeCall(() => {
+    const pid = pad?.getState_ParentComponentPrimitiveId?.();
+    return typeof pid === 'string' && pid.trim() ? pid.trim() : undefined;
+  }, undefined);
   return {
     xMil,
     yMil,
     summary: {
       primitiveId: getPrimitiveId(pad),
       padNumber: safeCall(() => String(pad?.getState_PadNumber?.() ?? ''), ''),
+      parentComponentId,
       net: safeCall(() => {
         const n = pad?.getState_Net?.();
         return typeof n === 'string' && n.trim() ? n.trim() : undefined;
@@ -514,6 +527,17 @@ export async function extractPcbContext(
       const parsed = extractPad(prim, layerMap);
       bbox = updateBBox(bbox, parsed.xMil, parsed.yMil);
       if (parsed.summary.net) selectedNetSet.add(parsed.summary.net);
+      if (parsed.summary.parentComponentId && host.pcb_PrimitiveComponent?.get) {
+        const parentComp = await safeAsync(
+          () => host.pcb_PrimitiveComponent!.get(parsed.summary.parentComponentId!),
+          undefined,
+        );
+        const parentDes = safeCall(() => String(parentComp?.getState_Designator?.() ?? '').trim(), '');
+        if (parentDes) {
+          parsed.summary.parentDesignator = parentDes;
+          selectedDesignators.add(parentDes);
+        }
+      }
       pads.push(parsed.summary);
     } else if (pType === 'Line' || pType === 'Arc') {
       const net = safeCall(() => String(prim?.getState_Net?.() ?? '').trim(), '');
@@ -713,8 +737,8 @@ export async function extractPcbContext(
         selectedDesignators.has(obj2) ||
         selectedNetSet.has(obj1) ||
         selectedNetSet.has(obj2) ||
-        Array.from(selectedNetSet).some((n) => n && expl.includes(n)) ||
-        Array.from(selectedDesignators).some((d) => d && expl.includes(d));
+        Array.from(selectedNetSet).some((n) => matchesIdentifierToken(expl, n)) ||
+        Array.from(selectedDesignators).some((d) => matchesIdentifierToken(expl, d));
 
       let nearHit = false;
       if (!directHit && bbox && typeof v.position?.x === 'number' && typeof v.position?.y === 'number') {

@@ -53,6 +53,145 @@ interface WireSegment {
   points: Array<[number, number]>;
 }
 
+interface ParsedNetlistComp {
+  uniqueId: string;
+  designator?: string;
+  resolvedName?: string;
+  footprintName?: string;
+  supplierPart?: string;
+  pinNetByNumber: Map<string, string>;
+  pinNetByName: Map<string, string>;
+}
+
+interface ParsedSchNetlist {
+  byUniqueId: Map<string, ParsedNetlistComp>;
+  byDesignator: Map<string, ParsedNetlistComp>;
+  allNets: Set<string>;
+}
+
+function isUnresolvedTemplate(val: string | undefined): boolean {
+  if (!val) return true;
+  const trimmed = val.trim();
+  return !trimmed || /^=\{[^}]+\}$/.test(trimmed);
+}
+
+async function parseSchNetlist(host: EdaHost): Promise<ParsedSchNetlist> {
+  const empty: ParsedSchNetlist = {
+    byUniqueId: new Map(),
+    byDesignator: new Map(),
+    allNets: new Set(),
+  };
+  const raw = await safeAsync(
+    () => host.sch_Netlist?.getNetlist?.() ?? Promise.resolve(undefined),
+    undefined,
+  );
+  if (typeof raw !== 'string' || !raw.trim()) {
+    return empty;
+  }
+  try {
+    const parsed = JSON.parse(raw) as Record<string, any>;
+    const designRule = parsed?.designRule;
+    if (designRule?.netRule && typeof designRule.netRule === 'object') {
+      for (const netName of Object.keys(designRule.netRule)) {
+        if (netName && netName.trim()) empty.allNets.add(netName.trim());
+      }
+    }
+    const comps = parsed?.components;
+    if (comps && typeof comps === 'object') {
+      for (const [uid, entry] of Object.entries<any>(comps)) {
+        if (!entry || typeof entry !== 'object') continue;
+        const props = (entry.props && typeof entry.props === 'object' ? entry.props : {}) as Record<
+          string,
+          unknown
+        >;
+        const designator = typeof props.Designator === 'string' ? props.Designator.trim() : undefined;
+        const candidateNames = [
+          props.DeviceName,
+          props['Manufacturer Part'],
+          props['LCSC Part Name'],
+          props.Value,
+          props.Name,
+        ];
+        let resolvedName: string | undefined;
+        for (const cand of candidateNames) {
+          if (typeof cand === 'string' && !isUnresolvedTemplate(cand)) {
+            resolvedName = cand.trim();
+            break;
+          }
+        }
+        const footprintName =
+          typeof props.FootprintName === 'string' && props.FootprintName.trim()
+            ? props.FootprintName.trim()
+            : typeof props['Supplier Footprint'] === 'string' && props['Supplier Footprint'].trim()
+              ? props['Supplier Footprint'].trim()
+              : undefined;
+        const supplierPart =
+          typeof props['Supplier Part'] === 'string' && props['Supplier Part'].trim()
+            ? props['Supplier Part'].trim()
+            : undefined;
+
+        const pinNetByNumber = new Map<string, string>();
+        const pinNetByName = new Map<string, string>();
+        const pinInfoMap = entry.pinInfoMap;
+        if (pinInfoMap && typeof pinInfoMap === 'object') {
+          for (const [pinKey, pinObj] of Object.entries<any>(pinInfoMap)) {
+            const net = typeof pinObj?.net === 'string' ? pinObj.net.trim() : '';
+            if (!net) continue;
+            empty.allNets.add(net);
+            const pNum = typeof pinObj?.number === 'string' ? pinObj.number.trim() : pinKey;
+            const pName = typeof pinObj?.name === 'string' ? pinObj.name.trim() : '';
+            if (pNum) pinNetByNumber.set(pNum, net);
+            if (pName) pinNetByName.set(pName, net);
+          }
+        }
+
+        const uniqueId =
+          typeof props['Unique ID'] === 'string' && props['Unique ID'].trim()
+            ? props['Unique ID'].trim()
+            : uid;
+        const info: ParsedNetlistComp = {
+          uniqueId,
+          designator,
+          resolvedName,
+          footprintName,
+          supplierPart,
+          pinNetByNumber,
+          pinNetByName,
+        };
+        empty.byUniqueId.set(uniqueId, info);
+        if (designator && !designator.endsWith('?')) {
+          empty.byDesignator.set(designator, info);
+        }
+      }
+    }
+  } catch {
+    // Non-JSON netlist formats (e.g. SPICE/Protel) fall back cleanly to coordinate wire matching.
+  }
+  return empty;
+}
+
+function resolveComponentName(
+  rawName: string | undefined,
+  rawOther: Record<string, string | number | boolean> | undefined,
+  nlComp: ParsedNetlistComp | undefined,
+): string | undefined {
+  if (!isUnresolvedTemplate(rawName)) {
+    return rawName!.trim();
+  }
+  if (nlComp?.resolvedName) {
+    return nlComp.resolvedName;
+  }
+  if (rawOther) {
+    for (const key of ['Manufacturer Part', 'LCSC Part Name', 'Value', 'Comment']) {
+      const val = rawOther[key];
+      if (typeof val === 'string' && !isUnresolvedTemplate(val)) {
+        return val.trim();
+      }
+    }
+  }
+  return rawName ? rawName.trim() : undefined;
+}
+
 function extractWirePoints(lineData: unknown): Array<[number, number]> {
   const points: Array<[number, number]> = [];
   if (!Array.isArray(lineData) || lineData.length === 0) {
@@ -143,7 +282,11 @@ function curateOtherProps(
   return Object.keys(result).length > 0 ? result : undefined;
 }
 
-function extractPinSummary(pin: any, wireSegments: WireSegment[]): SchPinSummary {
+function extractPinSummary(
+  pin: any,
+  wireSegments: WireSegment[],
+  nlComp?: ParsedNetlistComp,
+): SchPinSummary {
   const pinNumber = safeCall(() => String(pin?.getState_PinNumber?.() ?? ''), '');
   const pinName = safeCall(() => String(pin?.getState_PinName?.() ?? ''), '');
   const pinType = safeCall(() => {
@@ -160,18 +303,24 @@ function extractPinSummary(pin: any, wireSegments: WireSegment[]): SchPinSummary
     return typeof v === 'number' ? v : undefined;
   }, undefined);
 
-  let net = safeCall(() => {
-    const direct = pin?.getState_Net?.();
-    if (typeof direct === 'string' && direct.trim()) {
-      return direct.trim();
-    }
-    const other = pin?.getState_OtherProperty?.();
-    const otherNet = other?.net ?? other?.Net ?? other?.NET;
-    if (typeof otherNet === 'string' && otherNet.trim()) {
-      return otherNet.trim();
-    }
-    return undefined;
-  }, undefined);
+  let net: string | undefined =
+    (pinNumber ? nlComp?.pinNetByNumber.get(pinNumber) : undefined) ??
+    (pinName ? nlComp?.pinNetByName.get(pinName) : undefined);
+
+  if (!net) {
+    net = safeCall(() => {
+      const direct = pin?.getState_Net?.();
+      if (typeof direct === 'string' && direct.trim()) {
+        return direct.trim();
+      }
+      const other = pin?.getState_OtherProperty?.();
+      const otherNet = other?.net ?? other?.Net ?? other?.NET;
+      if (typeof otherNet === 'string' && otherNet.trim()) {
+        return otherNet.trim();
+      }
+      return undefined;
+    }, undefined);
+  }
 
   if (!net && wireSegments.length > 0) {
     net = findNetAtCoord(x, y, wireSegments);
@@ -208,14 +357,29 @@ async function buildComponentSummary(
   host: EdaHost,
   comp: any,
   wireSegments: WireSegment[],
+  netlist: ParsedSchNetlist,
   includePins: boolean,
 ): Promise<SchComponentSummary> {
   const primitiveId = getPrimitiveId(comp);
-  const designator = safeCall(() => String(comp?.getState_Designator?.() ?? ''), '');
-  const name = safeCall(() => {
+  const uniqueId = safeCall(() => {
+    const u = comp?.getState_UniqueId?.();
+    return typeof u === 'string' && u.trim() ? u.trim() : undefined;
+  }, undefined);
+  const rawDesignator = safeCall(() => String(comp?.getState_Designator?.() ?? ''), '');
+  const nlComp =
+    (uniqueId ? netlist.byUniqueId.get(uniqueId) : undefined) ??
+    (rawDesignator && !rawDesignator.endsWith('?') ? netlist.byDesignator.get(rawDesignator) : undefined);
+  const designator =
+    rawDesignator && !rawDesignator.endsWith('?')
+      ? rawDesignator
+      : nlComp?.designator || rawDesignator;
+
+  const rawOther = safeCall(() => comp?.getState_OtherProperty?.(), undefined);
+  const rawName = safeCall(() => {
     const v = comp?.getState_Name?.();
     return v ? String(v) : undefined;
   }, undefined);
+  const name = resolveComponentName(rawName, rawOther, nlComp);
   const componentType = safeCall(() => {
     const v = comp?.getState_ComponentType?.();
     return v ? String(v) : undefined;
@@ -232,23 +396,27 @@ async function buildComponentSummary(
     const v = comp?.getState_Supplier?.();
     return v ? String(v) : undefined;
   }, undefined);
-  const supplierId = safeCall(() => {
-    const v = comp?.getState_SupplierId?.();
-    return v ? String(v) : undefined;
-  }, undefined);
-  const footprint = safeCall(() => {
-    const fp = comp?.getState_Footprint?.();
-    return fp?.name ? String(fp.name) : undefined;
-  }, undefined);
+  const supplierId =
+    safeCall(() => {
+      const v = comp?.getState_SupplierId?.();
+      return v ? String(v) : undefined;
+    }, undefined) ?? nlComp?.supplierPart;
+  const footprint =
+    safeCall(() => {
+      const fp = comp?.getState_Footprint?.();
+      return fp?.name ? String(fp.name) : undefined;
+    }, undefined) ??
+    nlComp?.footprintName ??
+    (typeof rawOther?.['Supplier Footprint'] === 'string' && rawOther['Supplier Footprint'].trim()
+      ? rawOther['Supplier Footprint'].trim()
+      : undefined);
   const x = safeCall(() => Number(comp?.getState_X?.() ?? 0), 0);
   const y = safeCall(() => Number(comp?.getState_Y?.() ?? 0), 0);
   const net = safeCall(() => {
     const v = comp?.getState_Net?.();
     return typeof v === 'string' && v.trim() ? v.trim() : undefined;
   }, undefined);
-  const otherProperty = curateOtherProps(
-    safeCall(() => comp?.getState_OtherProperty?.(), undefined),
-  );
+  const otherProperty = curateOtherProps(rawOther);
 
   let pins: SchPinSummary[] = [];
   if (includePins && primitiveId && host.sch_PrimitiveComponent?.getAllPinsByPrimitiveId) {
@@ -257,7 +425,7 @@ async function buildComponentSummary(
       undefined,
     );
     if (Array.isArray(rawPins)) {
-      pins = rawPins.map((p) => extractPinSummary(p, wireSegments));
+      pins = rawPins.map((p) => extractPinSummary(p, wireSegments, nlComp));
     }
   }
 
@@ -370,11 +538,12 @@ export async function extractSchematicContext(
     [] as any[],
   );
 
-  // Load current sheet wires once so pin->net matching works even when ISCH_PrimitiveComponentPin lacks getState_Net.
-  const allSheetWires = await safeAsync(
-    () => host.sch_PrimitiveWire?.getAll?.() ?? Promise.resolve([]),
-    [] as any[],
-  );
+  // Load live schematic netlist (authoritative pin->net mapping including direct NetFlags/Ports)
+  // plus sheet wires as coordinate fallback.
+  const [netlist, allSheetWires] = await Promise.all([
+    parseSchNetlist(host),
+    safeAsync(() => host.sch_PrimitiveWire?.getAll?.() ?? Promise.resolve([]), [] as any[]),
+  ]);
   const wireSegments: WireSegment[] = allSheetWires
     .map((w) => ({
       net: safeCall(() => String(w?.getState_Net?.() ?? '').trim(), ''),
@@ -394,7 +563,7 @@ export async function extractSchematicContext(
     const pType = getPrimitiveType(prim);
 
     if (pType === 'Component') {
-      const comp = await buildComponentSummary(host, prim, wireSegments, true);
+      const comp = await buildComponentSummary(host, prim, wireSegments, netlist, true);
       selectedComponents.push(comp);
       bbox = updateBBox(bbox, comp.x, comp.y);
       if (comp.net) {
@@ -440,6 +609,9 @@ export async function extractSchematicContext(
       [] as string[],
     );
     const derivedNets = new Set<string>(allNetNames.filter(Boolean));
+    for (const nlNet of netlist.allNets) {
+      derivedNets.add(nlNet);
+    }
     for (const seg of wireSegments) {
       if (seg.net) derivedNets.add(seg.net);
     }
@@ -454,9 +626,22 @@ export async function extractSchematicContext(
       if (cType !== 'part') continue;
       partCount += 1;
 
-      const designator = safeCall(() => String(comp?.getState_Designator?.() ?? ''), '');
-      const name = safeCall(() => comp?.getState_Name?.(), undefined);
-      const supplierId = safeCall(() => comp?.getState_SupplierId?.(), undefined);
+      const uniqueId = safeCall(() => comp?.getState_UniqueId?.(), undefined);
+      const rawDesignator = safeCall(() => String(comp?.getState_Designator?.() ?? ''), '');
+      const nlComp =
+        (typeof uniqueId === 'string' ? netlist.byUniqueId.get(uniqueId) : undefined) ??
+        (rawDesignator ? netlist.byDesignator.get(rawDesignator) : undefined);
+      const designator =
+        rawDesignator && !rawDesignator.endsWith('?')
+          ? rawDesignator
+          : nlComp?.designator || rawDesignator;
+      const name = resolveComponentName(
+        safeCall(() => comp?.getState_Name?.(), undefined),
+        safeCall(() => comp?.getState_OtherProperty?.(), undefined),
+        nlComp,
+      );
+      const supplierId =
+        safeCall(() => comp?.getState_SupplierId?.(), undefined) ?? nlComp?.supplierPart;
       if (/^(U|IC|MCU|MOD|J)\d+/i.test(designator)) {
         icList.push({ designator, name, supplierId });
       }
@@ -522,30 +707,49 @@ export async function extractSchematicContext(
       const cType = safeCall(() => String(rawComp?.getState_ComponentType?.() ?? 'part'), 'part');
       if (cType !== 'part') continue;
 
-      const designator = safeCall(() => String(rawComp?.getState_Designator?.() ?? ''), '');
+      const uniqueId = safeCall(() => rawComp?.getState_UniqueId?.(), undefined);
+      const rawDes = safeCall(() => String(rawComp?.getState_Designator?.() ?? ''), '');
+      const nlComp =
+        (typeof uniqueId === 'string' ? netlist.byUniqueId.get(uniqueId) : undefined) ??
+        (rawDes ? netlist.byDesignator.get(rawDes) : undefined);
+      const designator =
+        rawDes && !rawDes.endsWith('?') ? rawDes : nlComp?.designator || rawDes;
       if (!designator || selectedDesignators.has(designator)) continue;
-
-      const rawPins = await safeAsync(
-        () => host.sch_PrimitiveComponent?.getAllPinsByPrimitiveId?.(compId) ?? Promise.resolve(undefined),
-        undefined,
-      );
-      if (!Array.isArray(rawPins) || rawPins.length === 0) continue;
 
       const sharedNets = new Set<string>();
       const pinConnections: string[] = [];
 
-      for (const pin of rawPins) {
-        const p = extractPinSummary(pin, wireSegments);
-        if (p.net && targetNeighborNets.has(p.net)) {
-          sharedNets.add(p.net);
-          pinConnections.push(`${designator}.${p.pinNumber || p.pinName}(${p.net})`);
+      if (nlComp && nlComp.pinNetByNumber.size > 0) {
+        for (const [pNum, pNet] of nlComp.pinNetByNumber.entries()) {
+          if (targetNeighborNets.has(pNet)) {
+            sharedNets.add(pNet);
+            pinConnections.push(`${designator}.${pNum}(${pNet})`);
+          }
+        }
+      } else {
+        const rawPins = await safeAsync(
+          () => host.sch_PrimitiveComponent?.getAllPinsByPrimitiveId?.(compId) ?? Promise.resolve(undefined),
+          undefined,
+        );
+        if (!Array.isArray(rawPins) || rawPins.length === 0) continue;
+
+        for (const pin of rawPins) {
+          const p = extractPinSummary(pin, wireSegments, nlComp);
+          if (p.net && targetNeighborNets.has(p.net)) {
+            sharedNets.add(p.net);
+            pinConnections.push(`${designator}.${p.pinNumber || p.pinName}(${p.net})`);
+          }
         }
       }
 
       if (sharedNets.size > 0) {
         neighbors.push({
           designator,
-          name: safeCall(() => rawComp?.getState_Name?.(), undefined),
+          name: resolveComponentName(
+            safeCall(() => rawComp?.getState_Name?.(), undefined),
+            safeCall(() => rawComp?.getState_OtherProperty?.(), undefined),
+            nlComp,
+          ),
           sharedNets: Array.from(sharedNets),
           pinConnections: pinConnections.slice(0, 6),
         });
