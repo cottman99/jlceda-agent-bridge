@@ -21,9 +21,12 @@ It ships two tightly integrated pieces in one repository:
    - **Reverse AI → Canvas Highlighting (`SYS_ExternalApi`)**: Exposes `jlcedaCopyForAi.highlight`, `locate`, and `clearMarkers` (`dmt_EditorControl.generateIndicatorMarkers` + `doCrossProbeSelect`) so AI agents can visually circle findings back on your schematic or PCB.
 
 2. **Protocol v2 Python Bridge (`src/jlceda_agent_bridge/`)**
-   - Implements all **13 canonical Protocol v2 operations** (`bridge.info`, `context.list`, `context.get`, `docs.status`, `docs.query`, `docs.get`, `docs.symbol`, `job.status`, `job.cancel`, `eda.inspect`, `eda.live_patch`, `eda.copy_solve`, `eda.rollback`) wrapping the official `lceda-pro` built-in CLI.
+   - Routes all **13 canonical Protocol v2 operations** through the official `lceda-pro` built-in CLI; `eda.rollback` explicitly returns `unsupported_operation` because in-place programmatic rollback is retired.
    - Zero-dependency local documentation search backed by `lceda-pro doc api` and `lceda-pro doc format` with disk JSON index caching.
    - Isolated headless copy-solve (`eda.copy_solve`) for non-destructive DRC/ERC/stackup verification on `.eprj3` / `.eprj` projects.
+   - Copy-solve defaults to `eval_js` when `code` is supplied; a conflicting explicit task is rejected. `max_runtime_seconds` reaches the CLI timeout (invoke retains its 10-second transport allowance). `stall_timeout_seconds` produces a result warning because reliable solver heartbeats are unavailable.
+   - Live edits reject `branch_name` and report `save_policy`, `source_disk_state`, `target_dirty`, and `save_result`. `auto_save` returns `not_saved` with a warning: project-wide saving has not been verified. Arbitrary JS may itself save; its disk state is `unknown`. Execution failures report `partial_mutation_possible` in error evidence.
+   - CLI processes use runtime-owned process-tree cleanup and cancellation polling. Cancelling the CLI does not establish that edits already sent to the editor were undone.
 
 ---
 

@@ -2,6 +2,11 @@
 
 All notable changes to `jlceda-agent-bridge` will be documented in this file.
 
+## [0.6.0a2] - 2026-12-09
+
+- **Fix silent `code` ignore & real cancellation**: Default `eda.copy_solve` / `background` with `code` to `eval_js` (rejecting conflicting `task`), wire `cli_client.py` to `run_owned_process(kill_tree=True)` with `check_cancellation()` and `max_runtime_seconds`.
+- **Reject unsupported `branch_name` & retire in-place rollback**: Return explicit `unsupported_operation` for `branch_name` and `eda.rollback`, align `save_policy` / `source_disk_state` / `target_dirty` / `save_result` / `partial_mutation_possible`, and depend on `eda-bridge-runtime>=0.6.0a2,<0.7`.
+
 ## [0.6.0a1] - 2026-12-09
 
 ### Added

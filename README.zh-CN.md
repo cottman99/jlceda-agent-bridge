@@ -24,6 +24,9 @@
    - 完整实现 `eda-bridge-runtime` 的 **13 个标准 Protocol v2 操作**，封装嘉立创官方内置 `lceda-pro` CLI。
    - 内置基于 `lceda-pro doc api` / `doc format` 的本地 API 文档检索引擎（带磁盘 JSON 索引缓存）。
    - 支持隔离副本无头检查（`eda.copy_solve`，自动拷贝 `.eprj3`/`.eprj` 后用 `lceda-pro open --headless` 跑 DRC/叠层/概览验证）。
+   - `copy_solve` 传入 `code` 时默认执行 `eval_js`，显式指定其他任务会报错。`max_runtime_seconds` 透传到 CLI 超时（invoke 保留 10 秒传输宽限）；无法可靠监控心跳，因此传入 `stall_timeout_seconds` 会在结果中明确警告未启用。
+   - 原位编辑拒绝 `branch_name`，程序化回滚返回 `unsupported_operation`。编辑回执统一包含 `save_policy`、`source_disk_state`、`target_dirty` 和 `save_result`；`auto_save` 不触发尚未验证的工程级保存，返回 `not_saved` 及原因。任意 JS 可自行保存，其磁盘状态记为 `unknown`；执行失败在错误 evidence 中标记 `partial_mutation_possible`。
+   - CLI 使用运行时托管的进程树终止和取消轮询；终止 CLI 不代表已发送到编辑器的修改被撤销。
 
 ---
 
