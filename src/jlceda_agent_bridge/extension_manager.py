@@ -231,9 +231,18 @@ def extension_status(
             const targetUuid = {json.dumps(target_uuid)};
             {_wait_ready_js(60)}
             const entry = indexList.find(x => x.uuid === targetUuid) || null;
-            const scriptLoaded = Boolean(
+            let scriptLoaded = Boolean(
                 g._EXTAPI_SCRIPT_SPACES_ && g._EXTAPI_SCRIPT_SPACES_[targetUuid]
             );
+            if (entry && entry.isEnable && !scriptLoaded) {{
+                for (let i = 0; i < 20; i++) {{
+                    await new Promise(r => setTimeout(r, 200));
+                    if (g._EXTAPI_SCRIPT_SPACES_ && g._EXTAPI_SCRIPT_SPACES_[targetUuid]) {{
+                        scriptLoaded = true;
+                        break;
+                    }}
+                }}
+            }}
             return {{
                 ok: true,
                 installed: Boolean(entry),
