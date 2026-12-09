@@ -15,6 +15,7 @@ from .context_store import get_context_refs, list_context_refs
 from .discovery import discover_jlceda_installations
 from .docs_backend import JlcedaDocsBackend
 from .doctor import run_doctor
+from .extension_manager import extension_status, install_extension, uninstall_extension
 from .paths import default_jobs_path, default_ledger_path, extension_dir, find_built_eext
 from .runtime_server import run_worker, serve
 
@@ -68,9 +69,38 @@ def build_parser() -> argparse.ArgumentParser:
     cg.add_argument("refs", nargs="+")
 
     # extension
-    ext_cmd = sub.add_parser("extension", help="Show bundled Copy-for-AI .eext extension paths.")
+    ext_cmd = sub.add_parser(
+        "extension", help="Inspect, install, or uninstall the Copy-for-AI .eext extension."
+    )
     ext_sub = ext_cmd.add_subparsers(dest="extension_cmd", required=True)
     ext_sub.add_parser("info")
+    ext_install = ext_sub.add_parser(
+        "install",
+        help="Install or upgrade the .eext package inside JLCEDA Pro automatically (zero clicks).",
+    )
+    ext_install.add_argument("--eext", type=Path, default=None, help="Path to a .eext package.")
+    ext_install.add_argument(
+        "--session", default=None, help="Existing JLCEDA session ID to hot-reload."
+    )
+    ext_install.add_argument("--disable", action="store_true", help="Install in disabled state.")
+    ext_install.add_argument(
+        "--no-external",
+        action="store_true",
+        help="Do not enable external interaction permission after install.",
+    )
+    ext_install.add_argument(
+        "--no-header-menu",
+        action="store_true",
+        help="Do not pin extension menu on the header bar.",
+    )
+    ext_status = ext_sub.add_parser(
+        "status", help="Check whether Copy-for-AI is installed and loaded in JLCEDA Pro."
+    )
+    ext_status.add_argument("--uuid", default=None)
+    ext_status.add_argument("--session", default=None)
+    ext_uninstall = ext_sub.add_parser("uninstall", help="Uninstall Copy-for-AI from JLCEDA Pro.")
+    ext_uninstall.add_argument("--uuid", default=None)
+    ext_uninstall.add_argument("--session", default=None)
 
     # runtime serve | worker
     rt_cmd = sub.add_parser("runtime", help="Protocol v2 stdio server and worker.")
@@ -130,20 +160,40 @@ def main(argv: Sequence[str] | None = None) -> int:
             return 0
 
     if args.command == "extension":
-        eext = find_built_eext()
-        _emit(
-            {
-                "extension_dir": str(extension_dir()),
-                "built_eext": str(eext) if eext else None,
-                "install_hint": (
-                    "In JLCEDA Pro: 高级 -> 扩展管理器 -> 导入本地扩展 (.eext) -> "
-                    "choose built_eext. Enable '外部交互' only for EDA v5 right-click menus "
-                    "or connecting directly to local eda-bridge-runtime."
-                ),
-            },
-            pretty=pretty,
-        )
-        return 0
+        if args.extension_cmd == "info":
+            eext = find_built_eext()
+            _emit(
+                {
+                    "extension_dir": str(extension_dir()),
+                    "built_eext": str(eext) if eext else None,
+                    "install_command": "jlceda-agent extension install",
+                    "install_hint": (
+                        "Run `jlceda-agent extension install` to install/upgrade automatically via "
+                        "JLCEDA Pro CLI (zero clicks), or manually import built_eext in "
+                        "高级 -> 扩展管理器 -> 导入本地扩展."
+                    ),
+                },
+                pretty=pretty,
+            )
+            return 0
+        if args.extension_cmd == "install":
+            res = install_extension(
+                args.eext,
+                enable=not bool(args.disable),
+                allow_external=not bool(args.no_external),
+                show_header_menu=not bool(args.no_header_menu),
+                session_id=args.session,
+            )
+            _emit(res, pretty=pretty)
+            return 0 if res.get("ok") else 1
+        if args.extension_cmd == "status":
+            res = extension_status(uuid=args.uuid, session_id=args.session)
+            _emit(res, pretty=pretty)
+            return 0 if res.get("ok") else 1
+        if args.extension_cmd == "uninstall":
+            res = uninstall_extension(uuid=args.uuid, session_id=args.session)
+            _emit(res, pretty=pretty)
+            return 0 if res.get("ok") else 1
 
     if args.command == "runtime":
         if args.runtime_cmd == "serve":

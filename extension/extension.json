@@ -29,7 +29,10 @@
   },
   "homepage": "https://github.com/cottman99/jlceda-agent-bridge",
   "bugs": "https://github.com/cottman99/jlceda-agent-bridge/issues",
-  "activationEvents": {},
+  "activationEvents": {
+    "onStartupFinished": true,
+    "onLogged": true
+  },
   "entry": "./dist/index",
   "dependentExtensions": {},
   "headerMenus": {

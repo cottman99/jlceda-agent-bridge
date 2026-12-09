@@ -389,3 +389,96 @@ def test_control_plane_resolves_jlceda_context_with_empty_cache(tmp_path: Path) 
         assert resolved["contexts"][0]["connection_id"] == "local-jlceda"
     finally:
         cp.close()
+
+
+def test_extension_manager_install_hot_reload_and_headless(tmp_path: Path) -> None:
+    import zipfile
+
+    from jlceda_agent_bridge.extension_manager import extension_status, install_extension
+
+    eext = tmp_path / "demo-0.6.0.eext"
+    with zipfile.ZipFile(eext, "w") as zf:
+        zf.writestr(
+            "extension.json",
+            json.dumps(
+                {
+                    "name": "jlceda-copy-for-ai",
+                    "uuid": "8c4e1a2b9f0d47c3a6e5b1d8c2f40917",
+                    "version": "0.6.0",
+                    "entry": "./dist/index",
+                }
+            ),
+        )
+        zf.writestr("dist/index.js", "console.log('ok');")
+
+    class _ExtClient(_FakeCliClient):
+        def __init__(self, sessions: list[dict[str, Any]]) -> None:
+            super().__init__()
+            self._sessions = sessions
+
+        def list_sessions(self, *, timeout: float = 15.0) -> list[dict[str, Any]]:
+            del timeout
+            return list(self._sessions)
+
+        def invoke(
+            self,
+            session_id: str,
+            code: str,
+            *,
+            args: dict[str, Any] | None = None,
+            ext_uuid: str | None = None,
+            timeout: float | None = None,
+        ) -> dict[str, Any]:
+            del ext_uuid, timeout
+            self.calls.append(("invoke", session_id, len(code), args))
+            if "importExtensionPackages" in code:
+                return {
+                    "ok": True,
+                    "value": {
+                        "ok": True,
+                        "existed": True,
+                        "user": "LCSC",
+                        "installed_count": 1,
+                        "entry": {
+                            "uuid": "8c4e1a2b9f0d47c3a6e5b1d8c2f40917",
+                            "name": "jlceda-copy-for-ai",
+                            "version": "0.6.0",
+                            "is_enable": True,
+                            "is_allow_external_interactions": True,
+                            "is_show_at_header_menu": True,
+                        },
+                    },
+                }
+            return {
+                "ok": True,
+                "value": {
+                    "ok": True,
+                    "installed": True,
+                    "script_loaded": True,
+                    "user": "LCSC",
+                    "total_extensions": 1,
+                },
+            }
+
+    # Case 1: Active visible GUI session -> hot-reloads in place without opening temp session
+    gui_client = _ExtClient(
+        [{"sessionId": "gui-1", "status": "open", "headless": False, "origin": "user"}]
+    )
+    res_gui = install_extension(eext, client=gui_client)  # type: ignore[arg-type]
+    assert res_gui["ok"] is True
+    assert res_gui["session_id"] == "gui-1"
+    assert res_gui["opened_temp_session"] is False
+    assert res_gui["hot_reloaded"] is True
+    assert not any(c[0] == "open" for c in gui_client.calls)
+
+    # Case 2: No active session -> opens headless session, installs, and destroys it cleanly
+    headless_client = _ExtClient([{"sessionId": "old-1", "status": "closed", "headless": True}])
+    res_hl = install_extension(eext, client=headless_client)  # type: ignore[arg-type]
+    assert res_hl["ok"] is True
+    assert res_hl["opened_temp_session"] is True
+    assert any(c[0] == "open" for c in headless_client.calls)
+    assert any(c[0] == "close" for c in headless_client.calls)
+
+    st = extension_status(client=gui_client)  # type: ignore[arg-type]
+    assert st["installed"] is True
+    assert st["script_loaded"] is True
