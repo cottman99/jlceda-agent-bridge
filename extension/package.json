@@ -1,0 +1,20 @@
+{
+  "name": "jlceda-copy-for-ai",
+  "version": "0.6.0",
+  "description": "Copy for AI — 嘉立创 EDA / EasyEDA Pro 选区 AI 胶囊扩展，支持零权限悬浮 HUD 与 EDA Bridge Runtime 原生胶囊模式",
+  "type": "module",
+  "private": true,
+  "scripts": {
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "build": "node scripts/build.mjs",
+    "verify": "npm run typecheck && npm run test && npm run build"
+  },
+  "devDependencies": {
+    "@jlceda/pro-api-types": "^0.4.33",
+    "@types/node": "^22.10.0",
+    "esbuild": "^0.25.0",
+    "typescript": "^5.7.3",
+    "vitest": "^3.0.8"
+  }
+}

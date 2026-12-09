@@ -1,0 +1,157 @@
+{
+  "name": "jlceda-copy-for-ai",
+  "uuid": "8c4e1a2b9f0d47c3a6e5b1d8c2f40917",
+  "displayName": "Copy for AI — 嘉立创 EDA 选区 AI 胶囊",
+  "description": "一键将嘉立创 EDA / EasyEDA Pro 当前选区（原理图器件与一跳邻接网络、PCB 走线/差分对/叠层/DRC、器件库 LCSC 参数）压缩为高密度 AI 语义上下文或 eda://c/<id> 上下文胶囊。",
+  "version": "0.6.0",
+  "publisher": "jlceda-agent-bridge",
+  "engines": {
+    "eda": "^2.2.0"
+  },
+  "license": "Apache-2.0",
+  "repository": {
+    "type": "extension-store",
+    "url": "https://github.com/pfli/jlceda-agent-bridge"
+  },
+  "categories": "AI",
+  "keywords": [
+    "AI",
+    "Copy for AI",
+    "Context Capsule",
+    "MCP",
+    "DRC",
+    "LCSC",
+    "SCH",
+    "PCB"
+  ],
+  "images": {
+    "logo": "./images/logo.png"
+  },
+  "homepage": "https://github.com/pfli/jlceda-agent-bridge",
+  "bugs": "https://github.com/pfli/jlceda-agent-bridge/issues",
+  "activationEvents": {},
+  "entry": "./dist/index",
+  "dependentExtensions": {},
+  "headerMenus": {
+    "home": [
+      {
+        "id": "copyForAiHomeMenu",
+        "title": "Copy for AI",
+        "menuItems": [
+          { "id": "homeCopyForAi", "title": "Copy for AI (当前选区)", "registerFn": "copyForAi" },
+          { "id": "homeCopyForAiWithImage", "title": "Copy for AI (+局部截图)", "registerFn": "copyForAiWithImage" },
+          { "id": "homeCopyForAiWithDrc", "title": "Copy for AI (+关联 DRC/ERC)", "registerFn": "copyForAiWithDrc" },
+          null,
+          { "id": "homeOpenHud", "title": "打开 Copy for AI 悬浮胶囊 (HUD)", "registerFn": "openHud" },
+          { "id": "homeRegisterMenus", "title": "启用/重注册 V5 原生右键菜单", "registerFn": "registerRightClickMenus" },
+          { "id": "homeOpenSettings", "title": "设置 / 连接 EDA Bridge Runtime", "registerFn": "openSettings" }
+        ]
+      }
+    ],
+    "sch": [
+      {
+        "id": "copyForAiSchMenu",
+        "title": "Copy for AI",
+        "menuItems": [
+          { "id": "schCopyForAi", "title": "Copy for AI (当前选区)", "registerFn": "copyForAi" },
+          { "id": "schCopyForAiWithImage", "title": "Copy for AI (+局部截图)", "registerFn": "copyForAiWithImage" },
+          { "id": "schCopyForAiWithDrc", "title": "Copy for AI (+关联 DRC/ERC)", "registerFn": "copyForAiWithDrc" },
+          null,
+          { "id": "schOpenHud", "title": "打开 Copy for AI 悬浮胶囊 (HUD)", "registerFn": "openHud" },
+          { "id": "schRegisterMenus", "title": "启用/重注册 V5 原生右键菜单", "registerFn": "registerRightClickMenus" },
+          { "id": "schOpenSettings", "title": "设置 / 连接 EDA Bridge Runtime", "registerFn": "openSettings" }
+        ]
+      }
+    ],
+    "pcb": [
+      {
+        "id": "copyForAiPcbMenu",
+        "title": "Copy for AI",
+        "menuItems": [
+          { "id": "pcbCopyForAi", "title": "Copy for AI (当前选区)", "registerFn": "copyForAi" },
+          { "id": "pcbCopyForAiWithImage", "title": "Copy for AI (+局部截图)", "registerFn": "copyForAiWithImage" },
+          { "id": "pcbCopyForAiWithDrc", "title": "Copy for AI (+关联 DRC/ERC)", "registerFn": "copyForAiWithDrc" },
+          null,
+          { "id": "pcbOpenHud", "title": "打开 Copy for AI 悬浮胶囊 (HUD)", "registerFn": "openHud" },
+          { "id": "pcbRegisterMenus", "title": "启用/重注册 V5 原生右键菜单", "registerFn": "registerRightClickMenus" },
+          { "id": "pcbOpenSettings", "title": "设置 / 连接 EDA Bridge Runtime", "registerFn": "openSettings" }
+        ]
+      }
+    ],
+    "symbol": [
+      {
+        "id": "copyForAiSymbolMenu",
+        "title": "Copy for AI",
+        "menuItems": [
+          { "id": "symbolCopyForAi", "title": "Copy for AI (当前选区)", "registerFn": "copyForAi" },
+          { "id": "symbolCopyForAiWithImage", "title": "Copy for AI (+局部截图)", "registerFn": "copyForAiWithImage" },
+          { "id": "symbolCopyForAiWithDrc", "title": "Copy for AI (+关联 DRC/ERC)", "registerFn": "copyForAiWithDrc" },
+          null,
+          { "id": "symbolOpenHud", "title": "打开 Copy for AI 悬浮胶囊 (HUD)", "registerFn": "openHud" },
+          { "id": "symbolRegisterMenus", "title": "启用/重注册 V5 原生右键菜单", "registerFn": "registerRightClickMenus" },
+          { "id": "symbolOpenSettings", "title": "设置 / 连接 EDA Bridge Runtime", "registerFn": "openSettings" }
+        ]
+      }
+    ],
+    "footprint": [
+      {
+        "id": "copyForAiFootprintMenu",
+        "title": "Copy for AI",
+        "menuItems": [
+          { "id": "footprintCopyForAi", "title": "Copy for AI (当前选区)", "registerFn": "copyForAi" },
+          { "id": "footprintCopyForAiWithImage", "title": "Copy for AI (+局部截图)", "registerFn": "copyForAiWithImage" },
+          { "id": "footprintCopyForAiWithDrc", "title": "Copy for AI (+关联 DRC/ERC)", "registerFn": "copyForAiWithDrc" },
+          null,
+          { "id": "footprintOpenHud", "title": "打开 Copy for AI 悬浮胶囊 (HUD)", "registerFn": "openHud" },
+          { "id": "footprintRegisterMenus", "title": "启用/重注册 V5 原生右键菜单", "registerFn": "registerRightClickMenus" },
+          { "id": "footprintOpenSettings", "title": "设置 / 连接 EDA Bridge Runtime", "registerFn": "openSettings" }
+        ]
+      }
+    ],
+    "pcbView": [
+      {
+        "id": "copyForAiPcbViewMenu",
+        "title": "Copy for AI",
+        "menuItems": [
+          { "id": "pcbViewCopyForAi", "title": "Copy for AI (当前选区)", "registerFn": "copyForAi" },
+          { "id": "pcbViewCopyForAiWithImage", "title": "Copy for AI (+局部截图)", "registerFn": "copyForAiWithImage" },
+          { "id": "pcbViewCopyForAiWithDrc", "title": "Copy for AI (+关联 DRC/ERC)", "registerFn": "copyForAiWithDrc" },
+          null,
+          { "id": "pcbViewOpenHud", "title": "打开 Copy for AI 悬浮胶囊 (HUD)", "registerFn": "openHud" },
+          { "id": "pcbViewRegisterMenus", "title": "启用/重注册 V5 原生右键菜单", "registerFn": "registerRightClickMenus" },
+          { "id": "pcbViewOpenSettings", "title": "设置 / 连接 EDA Bridge Runtime", "registerFn": "openSettings" }
+        ]
+      }
+    ],
+    "simulationSchematicNgspice": [
+      {
+        "id": "copyForAiNgspiceMenu",
+        "title": "Copy for AI",
+        "menuItems": [
+          { "id": "ngspiceCopyForAi", "title": "Copy for AI (当前选区)", "registerFn": "copyForAi" },
+          { "id": "ngspiceCopyForAiWithImage", "title": "Copy for AI (+局部截图)", "registerFn": "copyForAiWithImage" },
+          { "id": "ngspiceCopyForAiWithDrc", "title": "Copy for AI (+关联 DRC/ERC)", "registerFn": "copyForAiWithDrc" },
+          null,
+          { "id": "ngspiceOpenHud", "title": "打开 Copy for AI 悬浮胶囊 (HUD)", "registerFn": "openHud" },
+          { "id": "ngspiceRegisterMenus", "title": "启用/重注册 V5 原生右键菜单", "registerFn": "registerRightClickMenus" },
+          { "id": "ngspiceOpenSettings", "title": "设置 / 连接 EDA Bridge Runtime", "registerFn": "openSettings" }
+        ]
+      }
+    ],
+    "simulationSchematicSimulIDE": [
+      {
+        "id": "copyForAiSimulIdeMenu",
+        "title": "Copy for AI",
+        "menuItems": [
+          { "id": "simulIdeCopyForAi", "title": "Copy for AI (当前选区)", "registerFn": "copyForAi" },
+          { "id": "simulIdeCopyForAiWithImage", "title": "Copy for AI (+局部截图)", "registerFn": "copyForAiWithImage" },
+          { "id": "simulIdeCopyForAiWithDrc", "title": "Copy for AI (+关联 DRC/ERC)", "registerFn": "copyForAiWithDrc" },
+          null,
+          { "id": "simulIdeOpenHud", "title": "打开 Copy for AI 悬浮胶囊 (HUD)", "registerFn": "openHud" },
+          { "id": "simulIdeRegisterMenus", "title": "启用/重注册 V5 原生右键菜单", "registerFn": "registerRightClickMenus" },
+          { "id": "simulIdeOpenSettings", "title": "设置 / 连接 EDA Bridge Runtime", "registerFn": "openSettings" }
+        ]
+      }
+    ]
+  }
+}

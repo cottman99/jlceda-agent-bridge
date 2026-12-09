@@ -1,0 +1,24 @@
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.egg-info/
+.venv/
+.pytest_cache/
+.ruff_cache/
+dist/
+build/
+
+# Node / Extension build caches
+extension/node_modules/
+extension/dist/
+extension/build/
+*.tsbuildinfo
+
+# Local runtime / user state
+.jlceda-agent/
+*.sqlite3
+*.sqlite3-wal
+*.sqlite3-shm
+.DS_Store
+Thumbs.db

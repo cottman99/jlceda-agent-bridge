@@ -1,0 +1,47 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  python:
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        python-version: ["3.10", "3.12"]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python-version }}
+      - name: Install runtime & test dependencies
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install "git+https://github.com/cottman99/eda-bridge-runtime.git"
+          python -m pip install --no-deps -e .
+          python -m pip install "pytest>=8,<10" "ruff>=0.12,<1"
+      - name: Lint with ruff
+        run: ruff check src tests
+      - name: Run Python tests
+        run: pytest -v
+
+  extension:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: extension
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Install extension dependencies
+        run: npm ci || npm install
+      - name: Typecheck
+        run: npx tsc --noEmit
+      - name: Unit tests
+        run: npm test
+      - name: Build .eext package
+        run: npm run build

@@ -1,0 +1,594 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Copy for AI — 嘉立创 EDA 悬浮胶囊</title>
+  <style>
+    :root {
+      --bg: #0f172a;
+      --surface: #162238;
+      --surface-2: #1e2d48;
+      --border: rgba(125, 211, 252, 0.22);
+      --text: #e2e8f0;
+      --muted: #94a3b8;
+      --accent: #38bdf8;
+      --accent-strong: #0284c7;
+      --success: #34d399;
+      --warn: #fbbf24;
+      --radius: 8px;
+      --font: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
+      --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    }
+
+    @media (prefers-color-scheme: light) {
+      :root {
+        --bg: #f8fafc;
+        --surface: #ffffff;
+        --surface-2: #f1f5f9;
+        --border: rgba(15, 23, 42, 0.14);
+        --text: #0f172a;
+        --muted: #475569;
+        --accent: #0284c7;
+        --accent-strong: #0369a1;
+        --success: #059669;
+        --warn: #d97706;
+      }
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      background: var(--bg);
+      color: var(--text);
+      font-family: var(--font);
+      font-size: 12px;
+      line-height: 1.4;
+      overflow: hidden;
+    }
+
+    .app {
+      display: flex;
+      flex-direction: column;
+      height: 100%;
+      padding: 8px 10px;
+      gap: 7px;
+    }
+
+    .header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+    }
+
+    .mode-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      padding: 2px 8px;
+      border-radius: 999px;
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      font-size: 11px;
+      font-weight: 600;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      max-width: 205px;
+    }
+
+    .dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: var(--accent);
+      flex-shrink: 0;
+    }
+
+    .dot.connected {
+      background: var(--success);
+      box-shadow: 0 0 6px var(--success);
+    }
+
+    .selection-pill {
+      font-size: 11px;
+      color: var(--muted);
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 3px 8px;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .actions {
+      display: grid;
+      grid-template-columns: 1.5fr 1fr 1fr auto;
+      gap: 5px;
+    }
+
+    button {
+      appearance: none;
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      background: var(--surface-2);
+      color: var(--text);
+      padding: 5px 7px;
+      font-size: 11px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: transform 0.08s ease, background 0.15s ease, border-color 0.15s ease;
+      white-space: nowrap;
+    }
+
+    button:hover {
+      border-color: var(--accent);
+    }
+
+    button:active {
+      transform: translateY(1px);
+    }
+
+    button.primary {
+      background: var(--accent-strong);
+      border-color: var(--accent);
+      color: #ffffff;
+    }
+
+    button.success {
+      background: rgba(52, 211, 153, 0.16);
+      border-color: var(--success);
+      color: var(--success);
+    }
+
+    .panel {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      min-height: 0;
+      gap: 5px;
+    }
+
+    .preview {
+      flex: 1;
+      width: 100%;
+      min-height: 82px;
+      resize: none;
+      border-radius: 6px;
+      border: 1px solid var(--border);
+      background: var(--surface);
+      color: var(--text);
+      font-family: var(--mono);
+      font-size: 11px;
+      line-height: 1.38;
+      padding: 6px 8px;
+      outline: none;
+    }
+
+    .preview:focus {
+      border-color: var(--accent);
+    }
+
+    .footer {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+    }
+
+    .status-note {
+      font-size: 11px;
+      color: var(--muted);
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+      flex: 1;
+    }
+
+    .status-note.ok {
+      color: var(--success);
+    }
+
+    .status-note.warn {
+      color: var(--warn);
+    }
+
+    .settings {
+      flex: 1;
+      display: none;
+      flex-direction: column;
+      gap: 6px;
+      overflow-y: auto;
+      padding: 6px 8px;
+      border-radius: 6px;
+      border: 1px solid var(--border);
+      background: var(--surface);
+    }
+
+    .settings.open {
+      display: flex;
+    }
+
+    .panel.hidden {
+      display: none;
+    }
+
+    .field {
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+    }
+
+    .field label {
+      font-size: 10px;
+      color: var(--muted);
+      font-weight: 600;
+    }
+
+    .field input[type="text"],
+    .field input[type="password"],
+    .field select {
+      width: 100%;
+      padding: 4px 6px;
+      border-radius: 5px;
+      border: 1px solid var(--border);
+      background: var(--surface-2);
+      color: var(--text);
+      font-size: 11px;
+      outline: none;
+    }
+
+    .check-row {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 11px;
+      color: var(--text);
+      cursor: pointer;
+    }
+
+    .settings-actions {
+      display: flex;
+      gap: 5px;
+      margin-top: 2px;
+    }
+
+    .settings-actions button {
+      flex: 1;
+    }
+  </style>
+</head>
+<body>
+  <div class="app">
+    <div class="header">
+      <div class="mode-badge" id="modeBadge" title="当前输出模式">
+        <span class="dot" id="modeDot"></span>
+        <span id="modeText">Standalone · 0权限</span>
+      </div>
+      <span id="edaVersionTag" style="font-size:10px;color:var(--muted);">EDA</span>
+    </div>
+
+    <div class="selection-pill" id="selectionPill">就绪 · 选中器件或走线后点击 Copy for AI</div>
+
+    <div class="actions">
+      <button class="primary" id="btnCopy" title="Ctrl+Shift+C">📋 Copy for AI</button>
+      <button id="btnImage" title="附带当前画布局部 PNG 截图">🖼️ +截图</button>
+      <button id="btnDrc" title="附带关联 ERC/DRC 违规">⚠️ +DRC</button>
+      <button id="btnSettings" title="打开设置">⚙️</button>
+    </div>
+
+    <div class="panel" id="mainPanel">
+      <textarea
+        class="preview"
+        id="previewBox"
+        readonly
+        placeholder="点击上方「Copy for AI」或按 Ctrl+Shift+C，高密度 AI 语义上下文将立即显示并自动复制..."
+      ></textarea>
+      <div class="footer">
+        <span class="status-note" id="statusNote">Standalone 零权限模式</span>
+        <button id="btnCopyLink" style="display:none;">🔗 胶囊链接</button>
+        <button class="success" id="btnManualCopy">📋 复制文本</button>
+      </div>
+    </div>
+
+    <div class="settings" id="settingsPanel">
+      <div class="field">
+        <label for="optMode">输出模式</label>
+        <select id="optMode">
+          <option value="auto">自动 (有 Runtime 时用 eda://c/，否则零权限独立模式)</option>
+          <option value="standalone">Standalone 独立模式 (0 外部交互权限)</option>
+          <option value="connected">Connected 胶囊模式 (eda://c/&lt;id&gt;)</option>
+        </select>
+      </div>
+
+      <div class="field">
+        <label for="optUrl">EDA Bridge Runtime URL</label>
+        <input id="optUrl" type="text" value="http://127.0.0.1:18765" placeholder="http://127.0.0.1:18765" />
+      </div>
+
+      <div class="field">
+        <label for="optToken">Bearer Token</label>
+        <input id="optToken" type="password" placeholder="粘贴 vnext-server.json 中的 token" />
+      </div>
+
+      <label class="check-row">
+        <input type="checkbox" id="optAutoDiscover" />
+        <span>自动读取 ~/.eda-bridge-runtime/vnext-server.json（需外部权限）</span>
+      </label>
+
+      <label class="check-row">
+        <input type="checkbox" id="optAutoMenus" />
+        <span>启动时自动注册 V5 原生右键菜单（需外部权限）</span>
+      </label>
+
+      <label class="check-row">
+        <input type="checkbox" id="optV4LibMenu" />
+        <span>EDA V4.1/V4.2 挂接底部器件库右键菜单</span>
+      </label>
+
+      <div class="settings-actions">
+        <button class="primary" id="btnSaveSettings">保存设置</button>
+        <button id="btnTestRuntime">测试连接</button>
+        <button id="btnRegisterMenus">重注册菜单</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    (function () {
+      const TOPIC_PAYLOAD = 'jlceda_copy_for_ai:payload';
+      const TOPIC_STATE = 'jlceda_copy_for_ai:state';
+      const TOPIC_COMMAND = 'jlceda_copy_for_ai:command';
+
+      const els = {
+        modeDot: document.getElementById('modeDot'),
+        modeText: document.getElementById('modeText'),
+        edaVersionTag: document.getElementById('edaVersionTag'),
+        selectionPill: document.getElementById('selectionPill'),
+        btnCopy: document.getElementById('btnCopy'),
+        btnImage: document.getElementById('btnImage'),
+        btnDrc: document.getElementById('btnDrc'),
+        btnSettings: document.getElementById('btnSettings'),
+        mainPanel: document.getElementById('mainPanel'),
+        settingsPanel: document.getElementById('settingsPanel'),
+        previewBox: document.getElementById('previewBox'),
+        statusNote: document.getElementById('statusNote'),
+        btnCopyLink: document.getElementById('btnCopyLink'),
+        btnManualCopy: document.getElementById('btnManualCopy'),
+        optMode: document.getElementById('optMode'),
+        optUrl: document.getElementById('optUrl'),
+        optToken: document.getElementById('optToken'),
+        optAutoDiscover: document.getElementById('optAutoDiscover'),
+        optAutoMenus: document.getElementById('optAutoMenus'),
+        optV4LibMenu: document.getElementById('optV4LibMenu'),
+        btnSaveSettings: document.getElementById('btnSaveSettings'),
+        btnTestRuntime: document.getElementById('btnTestRuntime'),
+        btnRegisterMenus: document.getElementById('btnRegisterMenus'),
+      };
+
+      let lastPayload = null;
+      let settingsOpen = false;
+
+      function getBus() {
+        try {
+          if (typeof eda !== 'undefined' && eda && eda.sys_MessageBus) {
+            return eda.sys_MessageBus;
+          }
+          if (window.eda && window.eda.sys_MessageBus) {
+            return window.eda.sys_MessageBus;
+          }
+        } catch (_) {}
+        return null;
+      }
+
+      function sendCommand(action, extra) {
+        const bus = getBus();
+        if (!bus || typeof bus.publish !== 'function') {
+          setStatus('未检测到 EDA MessageBus（预览模式）', 'warn');
+          return;
+        }
+        bus.publish(TOPIC_COMMAND, Object.assign({ action }, extra || {}));
+      }
+
+      function setStatus(text, tone) {
+        els.statusNote.textContent = text;
+        els.statusNote.className = 'status-note' + (tone ? ' ' + tone : '');
+      }
+
+      function toggleSettings(forceOpen) {
+        settingsOpen = typeof forceOpen === 'boolean' ? forceOpen : !settingsOpen;
+        els.settingsPanel.classList.toggle('open', settingsOpen);
+        els.mainPanel.classList.toggle('hidden', settingsOpen);
+      }
+
+      async function copyTextGuaranteed(text, htmlMention) {
+        if (!text) return false;
+        // 1. Try modern Clipboard API (with optional HTML mention when available)
+        try {
+          if (navigator.clipboard) {
+            if (htmlMention && typeof ClipboardItem !== 'undefined' && navigator.clipboard.write) {
+              const item = new ClipboardItem({
+                'text/plain': new Blob([text], { type: 'text/plain' }),
+                'text/html': new Blob([htmlMention], { type: 'text/html' }),
+              });
+              await navigator.clipboard.write([item]);
+              return true;
+            }
+            if (navigator.clipboard.writeText) {
+              await navigator.clipboard.writeText(text);
+              return true;
+            }
+          }
+        } catch (_) {
+          // Fall through to execCommand fallback
+        }
+
+        // 2. Guaranteed textarea + execCommand('copy') fallback
+        try {
+          const prev = els.previewBox.value;
+          if (prev !== text) {
+            const tmp = document.createElement('textarea');
+            tmp.value = text;
+            tmp.style.position = 'fixed';
+            tmp.style.opacity = '0';
+            document.body.appendChild(tmp);
+            tmp.focus();
+            tmp.select();
+            const ok = document.execCommand('copy');
+            document.body.removeChild(tmp);
+            if (ok) return true;
+          } else {
+            els.previewBox.focus();
+            els.previewBox.select();
+            if (document.execCommand('copy')) return true;
+          }
+        } catch (_) {}
+        return false;
+      }
+
+      async function applyPayload(payload) {
+        if (!payload || !payload.contextRef) return;
+        lastPayload = payload;
+        const isConnected = payload.mode === 'connected';
+        els.modeDot.classList.toggle('connected', isConnected);
+        els.modeText.textContent = isConnected
+          ? 'Connected · ' + payload.contextRef.uri
+          : 'Standalone · 0权限';
+
+        els.previewBox.value = payload.standaloneText || payload.contextRef.summary || '';
+        els.btnCopyLink.style.display = isConnected ? 'inline-block' : 'none';
+
+        // Pre-select preview so even if auto-copy is blocked by iframe focus policy,
+        // Ctrl+C or a single click works instantaneously.
+        try {
+          els.previewBox.focus();
+          els.previewBox.select();
+        } catch (_) {}
+
+        if (payload.clipboardCopied) {
+          setStatus('✓ ' + (payload.deliveryNote || '已写入原生剪贴板'), 'ok');
+          return;
+        }
+
+        if (payload.autoCopy) {
+          const ok = await copyTextGuaranteed(els.previewBox.value, null);
+          if (ok) {
+            setStatus('✓ 已自动复制到剪贴板 · ' + payload.contextRef.label, 'ok');
+          } else {
+            setStatus('内容已选中，点击「复制文本」或按 Ctrl+C', 'warn');
+          }
+        } else {
+          setStatus(payload.deliveryNote || '已更新上下文', 'ok');
+        }
+      }
+
+      function applyState(state) {
+        if (!state) return;
+        if (state.edaVersion) {
+          els.edaVersionTag.textContent =
+            'EDA ' + state.edaVersion + (state.hasV5RightClickApi ? ' · V5' : '');
+        }
+        if (state.selection && state.selection.pillText) {
+          els.selectionPill.textContent = state.selection.pillText;
+        }
+        if (state.settings) {
+          els.optMode.value = state.settings.outputMode || 'auto';
+          els.optUrl.value = state.settings.runtimeUrl || 'http://127.0.0.1:18765';
+          els.optToken.value = state.settings.runtimeToken || '';
+          els.optAutoDiscover.checked = Boolean(state.settings.autoDiscoverRuntime);
+          els.optAutoMenus.checked = Boolean(state.settings.autoRegisterRightClickMenus);
+          els.optV4LibMenu.checked = Boolean(state.settings.enableV4BottomLibraryMenu);
+        }
+        if (state.initialTab === 'settings') {
+          toggleSettings(true);
+        }
+        if (state.lastPayload && !lastPayload) {
+          void applyPayload(Object.assign({}, state.lastPayload, { autoCopy: false }));
+        }
+      }
+
+      els.btnCopy.addEventListener('click', () => {
+        toggleSettings(false);
+        setStatus('正在提取当前选区...', '');
+        sendCommand('copy');
+      });
+
+      els.btnImage.addEventListener('click', () => {
+        toggleSettings(false);
+        setStatus('正在提取选区 + 画布截图...', '');
+        sendCommand('copy_image');
+      });
+
+      els.btnDrc.addEventListener('click', () => {
+        toggleSettings(false);
+        setStatus('正在提取选区 + 关联 DRC/ERC...', '');
+        sendCommand('copy_drc');
+      });
+
+      els.btnSettings.addEventListener('click', () => {
+        toggleSettings();
+      });
+
+      els.btnManualCopy.addEventListener('click', async () => {
+        const text = els.previewBox.value;
+        if (!text) {
+          sendCommand('copy');
+          return;
+        }
+        const ok = await copyTextGuaranteed(text, null);
+        setStatus(ok ? '✓ 已复制到剪贴板' : '复制受限，请按 Ctrl+C 复制选中文本', ok ? 'ok' : 'warn');
+      });
+
+      els.btnCopyLink.addEventListener('click', async () => {
+        if (!lastPayload || !lastPayload.contextRef) return;
+        const link = lastPayload.copyLink || lastPayload.contextRef.markdown;
+        const ok = await copyTextGuaranteed(link, lastPayload.codexMentionHtml);
+        setStatus(ok ? '✓ 已复制胶囊链接 ' + lastPayload.contextRef.uri : '复制胶囊链接失败', ok ? 'ok' : 'warn');
+      });
+
+      els.btnSaveSettings.addEventListener('click', () => {
+        sendCommand('save_settings', {
+          settings: {
+            outputMode: els.optMode.value,
+            runtimeUrl: els.optUrl.value.trim() || 'http://127.0.0.1:18765',
+            runtimeToken: els.optToken.value.trim(),
+            autoDiscoverRuntime: els.optAutoDiscover.checked,
+            autoRegisterRightClickMenus: els.optAutoMenus.checked,
+            enableV4BottomLibraryMenu: els.optV4LibMenu.checked,
+          },
+        });
+        setStatus('✓ 设置已保存', 'ok');
+        toggleSettings(false);
+      });
+
+      els.btnTestRuntime.addEventListener('click', () => {
+        sendCommand('test_runtime');
+      });
+
+      els.btnRegisterMenus.addEventListener('click', () => {
+        sendCommand('register_menus');
+      });
+
+      // Subscribe to extension main sandbox MessageBus topics
+      const bus = getBus();
+      if (bus && typeof bus.subscribe === 'function') {
+        bus.subscribe(TOPIC_PAYLOAD, (payload) => {
+          void applyPayload(payload);
+        });
+        bus.subscribe(TOPIC_STATE, (state) => {
+          applyState(state);
+        });
+        sendCommand('hud_ready');
+      }
+    })();
+  </script>
+</body>
+</html>

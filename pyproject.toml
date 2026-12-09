@@ -1,0 +1,55 @@
+[build-system]
+requires = ["hatchling>=1.27"]
+build-backend = "hatchling.build"
+
+[project]
+name = "jlceda-agent-bridge"
+version = "0.6.0a1"
+description = "Unofficial Protocol v2 MCP agent bridge & Copy-for-AI extension (.eext) for JLCEDA Pro / EasyEDA Pro"
+readme = "README.md"
+requires-python = ">=3.10"
+license = { file = "LICENSE" }
+authors = [{ name = "JLCEDA Agent Bridge contributors" }]
+keywords = ["jlceda", "easyeda", "pcb", "schematic", "eda", "mcp", "automation", "copy-for-ai"]
+classifiers = [
+  "Development Status :: 3 - Alpha",
+  "License :: OSI Approved :: MIT License",
+  "Operating System :: Microsoft :: Windows",
+  "Operating System :: MacOS",
+  "Operating System :: POSIX :: Linux",
+  "Programming Language :: Python :: 3",
+  "Programming Language :: Python :: 3.10",
+  "Programming Language :: Python :: 3.11",
+  "Programming Language :: Python :: 3.12",
+  "Programming Language :: Python :: 3.13",
+]
+dependencies = [
+  "eda-bridge-runtime>=0.6.0a1,<0.7",
+]
+
+[project.urls]
+Homepage = "https://github.com/cottman99/jlceda-agent-bridge"
+Repository = "https://github.com/cottman99/jlceda-agent-bridge"
+Issues = "https://github.com/cottman99/jlceda-agent-bridge/issues"
+Changelog = "https://github.com/cottman99/jlceda-agent-bridge/blob/main/CHANGELOG.md"
+
+[project.optional-dependencies]
+test = ["pytest>=8,<10", "ruff>=0.12,<1"]
+dev = ["pytest>=8,<10", "ruff>=0.12,<1"]
+
+[project.scripts]
+jlceda-agent = "jlceda_agent_bridge.cli:main"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/jlceda_agent_bridge"]
+
+[tool.pytest.ini_options]
+addopts = "-q"
+testpaths = ["tests"]
+
+[tool.ruff]
+line-length = 100
+target-version = "py310"
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "UP", "B", "SIM"]
