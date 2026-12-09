@@ -65,8 +65,11 @@ _PROMPT_HINT = (
     "[JLCEDA...](eda://c/<id>) refs via context.get and inspect official API docs via "
     "docs.* (backed by local `lceda-pro doc api` + `doc format`); use eda.inspect for "
     "read-only schematic/PCB/DRC/stackup/selection inspection via `lceda-pro invoke`, "
-    "eda.run(mode='live') for bounded in-editor JS edits/highlights (never auto-saves "
-    "unless save=true), and eda.run(mode='copy_solve') for isolated headless project checks."
+    "eda.run(mode='live') for bounded in-editor JS edits/highlights "
+    "(project-wide auto-save is unsupported; "
+    "save_policy is reported without triggering global save). Single-design branch_name "
+    "and programmatic rollback are unsupported. Use eda.run(mode='copy_solve') for "
+    "isolated project checks or code execution; code defaults to task='eval_js'."
 )
 
 _INSPECT_SUMMARY_JS = r"""
@@ -301,7 +304,7 @@ class JlcedaAdapter(Adapter):
                 result={},
                 error={"code": exc.code, "message": str(exc), "details": exc.details},
             )
-        except ExecutionError:
+        except (ExecutionError, ValueError):
             raise
         except Exception as exc:
             return AdapterResult(
@@ -534,43 +537,69 @@ class JlcedaAdapter(Adapter):
     ) -> dict[str, Any]:
         del context
         payload = request.payload or {}
+        if payload.get("branch_name"):
+            raise ExecutionError(
+                "unsupported_operation",
+                "JLCEDA Pro does not support single-design branch_name; "
+                "use mode='copy_solve' for isolated project copies.",
+            )
         target = request.target or {}
+        save_policy = str(payload.get("save_policy") or "no_save")
+        if save_policy not in {"no_save", "auto_save"}:
+            raise ValueError("save_policy must be 'no_save' or 'auto_save'")
         patch_id = str(payload.get("patch_id") or f"patch_{request.request_id[-8:]}")
         action = str(payload.get("action") or "eval_js").strip().lower()
+        code = str(payload.get("code") or "").strip()
+        if action not in {"highlight", "clear_markers"} and not code:
+            raise ValueError(
+                "eda.live_patch requires payload.code or action='highlight'|'clear_markers'"
+            )
+        receipt = {
+            "save_policy": save_policy,
+            # Arbitrary JS may save explicitly; the CLI exposes no reliable disk/dirty probe.
+            "source_disk_state": "unchanged"
+            if action in {"highlight", "clear_markers"}
+            else "unknown",
+            "target_dirty": None,
+            "save_result": "not_saved",
+        }
+        if save_policy == "auto_save":
+            receipt["save_warning"] = (
+                "JLCEDA saves at project scope; automatic project-wide saving is not verified "
+                "and was not triggered. Explicit saves inside user code cannot be tracked."
+            )
         sid, should_close = self._resolve_or_open_session(payload, target)
         try:
             if action == "highlight":
                 inv = self._client.invoke(sid, _HIGHLIGHT_JS, args=payload)
-                rollback_kind = "clear_markers"
             elif action == "clear_markers":
                 inv = self._client.invoke(sid, _CLEAR_MARKERS_JS, args=payload)
-                rollback_kind = "none"
             else:
-                code = str(payload.get("code") or "").strip()
-                if not code:
-                    raise ExecutionError(
-                        "eda.live_patch requires payload.code or action='highlight'|'clear_markers'"
-                    )
                 inv = self._client.invoke(sid, code, args=payload.get("args"))
-                rollback_kind = "manual_undo"
             patch_meta = {
                 "patch_id": patch_id,
                 "session_id": sid,
                 "action": action,
-                "rollback_kind": rollback_kind,
                 "applied_at": _utc_now(),
-                "saved": bool(payload.get("save", False)),
+                **receipt,
             }
             self._record_patch(patch_id, patch_meta)
             return {
-                "patch_id": patch_id,
-                "session_id": sid,
-                "action": action,
-                "rollback_kind": rollback_kind,
+                **patch_meta,
                 "value": inv.get("value"),
                 "logs": inv.get("logs", []),
                 "duration_ms": inv.get("durationMs"),
             }
+        except ExecutionError as exc:
+            exc.evidence.update(partial_mutation_possible=True)
+            raise
+        except Exception as exc:
+            raise ExecutionError(
+                getattr(exc, "code", "execution_failed"),
+                str(exc),
+                uncertain=True,
+                evidence={"partial_mutation_possible": True, **getattr(exc, "details", {})},
+            ) from exc
         finally:
             if should_close:
                 with suppress(Exception):
@@ -586,7 +615,23 @@ class JlcedaAdapter(Adapter):
             payload.get("project_path") or target.get("project_path") or ""
         ).strip()
         isolate_copy = bool(payload.get("isolate_copy", True))
-        task_kind = str(payload.get("task") or "drc").strip().lower()
+        raw_code = str(payload.get("code") or "").strip()
+        task_kind = str(payload.get("task") or ("eval_js" if raw_code else "drc")).strip().lower()
+        if raw_code and task_kind != "eval_js":
+            raise ValueError("Non-empty code requires task='eval_js'; conflicting task supplied")
+        if task_kind == "eval_js" and not raw_code:
+            raise ValueError("task='eval_js' requires non-empty code")
+        timeout_options = {}
+        if payload.get("max_runtime_seconds") is not None:
+            timeout_options["timeout"] = float(payload["max_runtime_seconds"])
+            if timeout_options["timeout"] <= 0:
+                raise ValueError("max_runtime_seconds must be positive")
+        warnings = []
+        if payload.get("stall_timeout_seconds") is not None:
+            warnings.append(
+                "stall_timeout_seconds is not enforced: JLCEDA CLI exposes no reliable "
+                "solver heartbeat; only the CLI runtime timeout is enforced."
+            )
 
         emit_progress({"phase": "preparing", "percent": 10, "message": f"Preparing {task_kind}"})
         work_project: Path | None = None
@@ -594,7 +639,7 @@ class JlcedaAdapter(Adapter):
         if project_path_raw:
             src = Path(project_path_raw).expanduser().resolve()
             if not src.exists():
-                raise ExecutionError(f"Project path does not exist: {src}", code="not_found")
+                raise ExecutionError("not_found", f"Project path does not exist: {src}")
             if isolate_copy:
                 run_root.mkdir(parents=True, exist_ok=True)
                 dest = run_root / src.name
@@ -608,24 +653,27 @@ class JlcedaAdapter(Adapter):
                 work_project = src
 
         emit_progress({"phase": "opening", "percent": 30, "message": "Opening headless JLCEDA"})
-        opened = self._client.open_session(path=work_project, headless=True)
+        opened = self._client.open_session(path=work_project, headless=True, **timeout_options)
         sid = str(opened.get("sessionId") or opened.get("id") or "").strip()
         if not sid:
             raise JlcedaCliError("Headless JLCEDA open returned no sessionId", code="open_failed")
         try:
             emit_progress({"phase": "running", "percent": 60, "message": f"Running {task_kind}"})
             if task_kind == "eval_js" and payload.get("code"):
-                inv = self._client.invoke(sid, str(payload["code"]), args=payload.get("args"))
+                inv = self._client.invoke(
+                    sid, str(payload["code"]), args=payload.get("args"), **timeout_options
+                )
             elif task_kind == "stackup":
-                inv = self._client.invoke(sid, _INSPECT_STACKUP_JS)
+                inv = self._client.invoke(sid, _INSPECT_STACKUP_JS, **timeout_options)
             elif task_kind == "summary":
-                inv = self._client.invoke(sid, _INSPECT_SUMMARY_JS)
+                inv = self._client.invoke(sid, _INSPECT_SUMMARY_JS, **timeout_options)
             else:
-                inv = self._client.invoke(sid, _INSPECT_DRC_JS)
+                inv = self._client.invoke(sid, _INSPECT_DRC_JS, **timeout_options)
             emit_progress({"phase": "completed", "percent": 100, "message": "Done"})
             return {
                 "patch_id": patch_id,
                 "task": task_kind,
+                "warnings": warnings,
                 "isolated": isolate_copy and work_project is not None,
                 "work_project": str(work_project) if work_project else None,
                 "value": inv.get("value"),
@@ -639,24 +687,10 @@ class JlcedaAdapter(Adapter):
     def _execute_eda_rollback(
         self, request: RequestEnvelope, context: AdapterContext
     ) -> dict[str, Any]:
-        del context
-        payload = request.payload or {}
-        patch_id = str(payload.get("patch_id") or "").strip()
-        rec = self._load_patch(patch_id) if patch_id else None
-        if rec and rec.get("rollback_kind") == "clear_markers" and rec.get("session_id"):
-            inv = self._client.invoke(str(rec["session_id"]), _CLEAR_MARKERS_JS)
-            return {
-                "patch_id": patch_id,
-                "rolled_back": True,
-                "strategy": "clear_markers",
-                "value": inv.get("value"),
-            }
-        return {
-            "patch_id": patch_id,
-            "rolled_back": False,
-            "strategy": rec.get("rollback_kind") if rec else "manual_undo",
-            "note": "Use Ctrl+Z in JLCEDA Pro or close without saving for unsaved live JS edits.",
-        }
+        raise ExecutionError(
+            "unsupported_operation",
+            "In-place programmatic rollback has been retired for JLCEDA Pro.",
+        )
 
 
 def build_runtime(

@@ -11,6 +11,8 @@ from contextlib import suppress
 from pathlib import Path
 from typing import Any
 
+from eda_bridge_runtime.kernel import ExecutionError, check_cancellation, run_owned_process
+
 from .discovery import resolve_jlceda_executable
 
 
@@ -59,7 +61,7 @@ def _parse_json_envelope(raw_stdout: str, raw_stderr: str, returncode: int) -> d
 
 
 class JlcedaCliClient:
-    """Thin, zero-dependency subprocess wrapper around ``lceda-pro`` CLI."""
+    """CLI wrapper with owned process-tree cleanup and cooperative cancellation."""
 
     def __init__(
         self,
@@ -92,17 +94,27 @@ class JlcedaCliClient:
         eff_timeout = float(timeout if timeout is not None else self.default_timeout)
         env = dict(os.environ)
         env.setdefault("PYTHONIOENCODING", "utf-8")
+        check_cancellation()
         try:
-            proc = subprocess.run(
+            proc = run_owned_process(
                 cmd,
-                capture_output=True,
-                text=True,
-                encoding="utf-8",
-                errors="replace",
                 timeout=eff_timeout,
-                check=False,
+                kill_tree=True,
                 env=env,
             )
+        except ExecutionError as exc:
+            # The kernel polls cancellation and stops the owned CLI tree. Preserve
+            # cancellation facts; only translate its deadline error to our CLI API.
+            if exc.code == "timed_out" or (
+                exc.code == "execution_uncertain"
+                and str(exc).startswith("Execution deadline elapsed;")
+            ):
+                raise JlcedaCliError(
+                    f"lceda-pro command timed out after {eff_timeout:.1f}s: {' '.join(args[:4])}",
+                    code="timeout",
+                    details={"args": list(args), **exc.to_dict()},
+                ) from exc
+            raise
         except subprocess.TimeoutExpired as exc:
             raise JlcedaCliError(
                 f"lceda-pro command timed out after {eff_timeout:.1f}s: {' '.join(args[:4])}",

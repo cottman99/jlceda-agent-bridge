@@ -3,9 +3,12 @@
 from __future__ import annotations
 
 import json
+import subprocess
+import sys
 from pathlib import Path
 from typing import Any
 
+import pytest
 from eda_bridge_runtime.protocol import RequestEnvelope
 
 from jlceda_agent_bridge.cli import main as cli_main
@@ -283,7 +286,7 @@ def test_runtime_adapter_core_operations(tmp_path: Path) -> None:
     assert resp_list.status == "completed"
     assert resp_list.data["latest_id"] == cap["id"]
 
-    # eda.live_patch (highlight) + rollback (clear_markers)
+    # eda.live_patch receipt + retired rollback
     resp_patch = rt.execute(
         RequestEnvelope(
             operation="eda.live_patch",
@@ -297,7 +300,9 @@ def test_runtime_adapter_core_operations(tmp_path: Path) -> None:
         )
     )
     assert resp_patch.status == "completed"
-    assert resp_patch.data["rollback_kind"] == "clear_markers"
+    assert "rollback_kind" not in resp_patch.data
+    assert resp_patch.data["source_disk_state"] == "unchanged"
+    assert resp_patch.data["save_result"] == "not_saved"
 
     resp_rb = rt.execute(
         RequestEnvelope(
@@ -307,8 +312,8 @@ def test_runtime_adapter_core_operations(tmp_path: Path) -> None:
             idempotency_key="idem-rollback-1",
         )
     )
-    assert resp_rb.status == "completed"
-    assert resp_rb.data["rolled_back"] is True
+    assert resp_rb.status == "failed"
+    assert resp_rb.error["code"] == "unsupported_operation"
 
     # eda.copy_solve on isolated project copy
     proj = tmp_path / "demo.eprj3"
@@ -482,3 +487,160 @@ def test_extension_manager_install_hot_reload_and_headless(tmp_path: Path) -> No
     st = extension_status(client=gui_client)  # type: ignore[arg-type]
     assert st["installed"] is True
     assert st["script_loaded"] is True
+
+
+@pytest.fixture
+def adapter(tmp_path, monkeypatch):
+    from jlceda_agent_bridge.runtime_server import JlcedaAdapter
+
+    monkeypatch.setenv("JLCEDA_AGENT_DATA_DIR", str(tmp_path / "data"))
+    return JlcedaAdapter(client=_FakeCliClient())
+
+
+def test_copy_solve_code_and_timeouts(adapter, monkeypatch):
+    calls = []
+    monkeypatch.setattr(
+        adapter._client,
+        "invoke",
+        lambda sid, code, **kw: calls.append((code, kw)) or {"value": 123},
+    )
+    opened = []
+    monkeypatch.setattr(
+        adapter._client, "open_session", lambda **kw: opened.append(kw) or {"sessionId": "test"}
+    )
+    result = adapter._execute_eda_copy_solve(
+        RequestEnvelope(
+            operation="eda.copy_solve",
+            payload={
+                "code": "return 123;",
+                "args": {"x": 1},
+                "max_runtime_seconds": 17,
+                "stall_timeout_seconds": 3,
+            },
+        ),
+        None,
+    )
+    assert result["task"] == "eval_js"
+    assert result["value"] == 123
+    assert calls == [("return 123;", {"args": {"x": 1}, "timeout": 17.0})]
+    assert opened[0]["timeout"] == 17
+    assert "not enforced" in result["warnings"][0]
+    assert adapter._client.calls == [("close", "test", True)]
+
+
+@pytest.mark.parametrize(
+    "payload",
+    [
+        {"code": "return 1;", "task": "drc"},
+        {"code": "return 1;", "task": "summary"},
+        {"task": "eval_js"},
+    ],
+)
+def test_copy_solve_rejects_conflict_before_side_effects(adapter, payload):
+    with pytest.raises(ValueError):
+        adapter._execute_eda_copy_solve(
+            RequestEnvelope(operation="eda.copy_solve", payload=payload), None
+        )
+    assert adapter._client.calls == []
+
+
+@pytest.mark.parametrize(
+    "operation,payload,message",
+    [
+        (
+            "eda.live_patch",
+            {"branch_name": "branch", "code": "return 1;"},
+            "single-design branch_name",
+        ),
+        ("eda.rollback", {"patch_id": "old"}, "rollback has been retired"),
+    ],
+)
+def test_unsupported_operations_have_no_side_effects(
+    adapter, monkeypatch, operation, payload, message
+):
+    from eda_bridge_runtime.errors import ExecutionError
+
+    def forbidden(*args, **kwargs):
+        pytest.fail("Session resolution must not occur")
+
+    monkeypatch.setattr(adapter, "_resolve_or_open_session", forbidden)
+    with pytest.raises(ExecutionError, match=message) as err:
+        getattr(adapter, "_execute_" + operation.replace(".", "_"))(
+            RequestEnvelope(operation=operation, payload=payload), None
+        )
+    assert err.value.code == "unsupported_operation"
+    assert adapter._client.calls == []
+
+
+@pytest.mark.parametrize("policy", ["no_save", "auto_save"])
+def test_live_save_receipt(adapter, policy):
+    result = adapter._execute_eda_live_patch(
+        RequestEnvelope(
+            operation="eda.live_patch", payload={"code": "return 1;", "save_policy": policy}
+        ),
+        None,
+    )
+    assert result["save_policy"] == policy
+    assert result["source_disk_state"] == "unknown"
+    assert result["target_dirty"] is None
+    assert result["save_result"] == "not_saved"
+    assert "rollback_kind" not in result
+    assert ("save_warning" in result) == (policy == "auto_save")
+    assert len(adapter._client.calls) == 1
+
+
+def test_live_failure_reports_partial_mutation(adapter, monkeypatch):
+    from eda_bridge_runtime.errors import ExecutionError
+
+    from jlceda_agent_bridge.cli_client import JlcedaCliError
+
+    def fail(*args, **kwargs):
+        raise JlcedaCliError("failed after editing", code="cli_failed")
+
+    monkeypatch.setattr(adapter._client, "invoke", fail)
+    with pytest.raises(ExecutionError) as err:
+        adapter._execute_eda_live_patch(
+            RequestEnvelope(operation="eda.live_patch", payload={"code": "mutate();"}), None
+        )
+    assert err.value.code == "cli_failed"
+    assert err.value.evidence["partial_mutation_possible"] is True
+
+
+def test_owned_cli_without_cancellation_scope(monkeypatch):
+    from jlceda_agent_bridge.cli_client import JlcedaCliClient
+
+    client = JlcedaCliClient()
+    monkeypatch.setattr(client, "executable", lambda: Path(sys.executable))
+    assert client.run_json(["-c", 'print(\'{"ok":true,"value":42}\')'])["value"] == 42
+
+
+def test_owned_cli_cancellation_stops_process(monkeypatch):
+    from eda_bridge_runtime.kernel import ExecutionError, cancellation_scope
+
+    from jlceda_agent_bridge.cli_client import JlcedaCliClient
+
+    spawned = []
+    original = subprocess.Popen
+
+    def track(*args, **kwargs):
+        proc = original(*args, **kwargs)
+        spawned.append(proc)
+        return proc
+
+    monkeypatch.setattr(subprocess, "Popen", track)
+    client = JlcedaCliClient()
+    monkeypatch.setattr(client, "executable", lambda: Path(sys.executable))
+    with cancellation_scope(lambda: bool(spawned)), pytest.raises(ExecutionError) as err:
+        client.run_json(["-c", "import time; time.sleep(60)"], timeout=20)
+    assert err.value.code == "cancellation_requested"
+    assert spawned[0].poll() is not None
+
+
+def test_owned_cli_timeout_preserves_cli_error(monkeypatch):
+    from jlceda_agent_bridge.cli_client import JlcedaCliClient, JlcedaCliError
+
+    client = JlcedaCliClient()
+    monkeypatch.setattr(client, "executable", lambda: Path(sys.executable))
+    with pytest.raises(JlcedaCliError) as err:
+        client.run_json(["-c", "import time; time.sleep(60)"], timeout=0.1)
+    assert err.value.code == "timeout"
