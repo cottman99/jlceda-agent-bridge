@@ -4,7 +4,7 @@ build-backend = "hatchling.build"
 
 [project]
 name = "jlceda-agent-bridge"
-version = "0.6.0a3"
+version = "0.6.0a4"
 description = "Unofficial Protocol v2 MCP agent bridge & Copy-for-AI extension (.eext) for JLCEDA Pro / EasyEDA Pro"
 readme = "README.md"
 requires-python = ">=3.10"
@@ -24,7 +24,7 @@ classifiers = [
   "Programming Language :: Python :: 3.13",
 ]
 dependencies = [
-  "eda-bridge-runtime>=0.6.0a3,<0.7",
+  "eda-bridge-runtime>=0.6.0a4,<0.7",
 ]
 
 [project.urls]
