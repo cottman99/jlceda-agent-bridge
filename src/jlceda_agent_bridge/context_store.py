@@ -161,7 +161,7 @@ def normalize_context_ref(payload: Mapping[str, Any]) -> dict[str, Any]:
     selection = data.get("selection")
     data["selection"] = (
         list(selection)
-        if isinstance(selection, Sequence) and not isinstance(selection, (str, bytes))
+        if isinstance(selection, Sequence) and not isinstance(selection, str | bytes)
         else []
     )
     data["hostname"] = str(data.get("hostname") or socket.gethostname() or "localhost").strip()
@@ -192,7 +192,7 @@ def normalize_context_ref(payload: Mapping[str, Any]) -> dict[str, Any]:
     branch_items = data.get("branch_items")
     data["branch_items"] = (
         [str(x) for x in branch_items]
-        if isinstance(branch_items, Sequence) and not isinstance(branch_items, (str, bytes))
+        if isinstance(branch_items, Sequence) and not isinstance(branch_items, str | bytes)
         else []
     )
     data.setdefault("bbox_uu", None)

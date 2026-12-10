@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import os
 import subprocess
 import sys
 from pathlib import Path
@@ -27,6 +28,9 @@ from jlceda_agent_bridge.runtime_server import build_runtime
 class _FakeCliClient:
     def __init__(self) -> None:
         self.calls: list[tuple[str, Any]] = []
+
+    def executable(self) -> Path:
+        return Path(sys.executable)
 
     def doctor(self, *, timeout: float = 15.0) -> dict[str, Any]:
         del timeout
@@ -209,6 +213,120 @@ def test_docs_backend_caches_and_queries(tmp_path: Path) -> None:
     doc = backend.get("api:PCB_Drc.getDrcResult")
     assert doc["class_name"] == "PCB_Drc"
     assert doc["method_name"] == "getDrcResult"
+
+
+@pytest.mark.parametrize("doc_id", ["api:PCB_Drc.getDrcResult", "format:PCB"])
+def test_docs_detail_memory_disk_refresh_and_truncation(tmp_path, monkeypatch, doc_id):
+    client = _FakeCliClient()
+    calls = []
+
+    def fetch(**kwargs):
+        calls.append(kwargs)
+        return {"value": {"text": "完整 documentation", "revision": len(calls)}}
+
+    monkeypatch.setattr(client, "doc_api", fetch)
+    monkeypatch.setattr(client, "doc_format", fetch)
+    backend = JlcedaDocsBackend(client=client, cache_dir=tmp_path)
+    full = backend.get(doc_id)
+    assert len(calls) == 1
+    original_read = Path.read_text
+
+    def forbid_read(*args, **kwargs):
+        pytest.fail("Warm cache must not reread or parse JSON")
+
+    with monkeypatch.context() as patch:
+        patch.setattr(Path, "read_text", forbid_read)
+        assert backend.get(doc_id) == full
+        short = backend.get(doc_id, max_chars=5)
+        assert short["truncated"] is True
+        assert len(short["value"]) == 5
+        assert backend.get(doc_id, max_chars=0)["value"] == ""
+        assert backend.get(doc_id, max_chars=1000) == full
+        short["id"] = "mutated"
+        assert backend.get(doc_id) == full
+    assert len(calls) == 1
+    assert Path.read_text is original_read
+    restarted = JlcedaDocsBackend(client=client, cache_dir=tmp_path)
+    assert restarted.get(doc_id) == full
+    assert len(calls) == 1
+    refreshed = restarted.get(doc_id, refresh=True)
+    assert refreshed["value"]["revision"] == 2
+    assert backend.get(doc_id) == refreshed
+    assert len(calls) == 2
+    with pytest.raises(ValueError, match="non-negative"):
+        backend.get(doc_id, max_chars=-1)
+
+
+def test_docs_detail_invalidates_installed_version(tmp_path, monkeypatch):
+    exe = tmp_path / "lceda-pro.exe"
+    exe.write_text("fake", encoding="utf-8")
+    version_file = tmp_path / "version"
+    version_file.write_text("4.1.1", encoding="utf-8")
+    client = _FakeCliClient()
+    monkeypatch.setattr(client, "executable", lambda: exe)
+    calls = []
+
+    def fetch(**kwargs):
+        calls.append(kwargs)
+        return {"value": len(calls)}
+
+    monkeypatch.setattr(client, "doc_api", fetch)
+    backend = JlcedaDocsBackend(client=client, cache_dir=tmp_path / "cache")
+    assert backend.get("PCB_Drc")["value"] == 1
+    assert backend.get("api:PCB_Drc")["value"] == 1
+    version_file.write_text("4.1.126", encoding="utf-8")
+    assert backend.get("PCB_Drc")["value"] == 2
+    restarted = JlcedaDocsBackend(client=client, cache_dir=tmp_path / "cache")
+    assert restarted.get("PCB_Drc")["value"] == 2
+    assert len(calls) == 2
+
+
+def test_docs_index_memory_cache_and_mtime(tmp_path, monkeypatch):
+    backend = JlcedaDocsBackend(client=_FakeCliClient(), cache_dir=tmp_path)
+    assert backend.query("PCB_Drc")["total"] == 1
+    with monkeypatch.context() as patch:
+        patch.setattr(Path, "read_text", lambda *a, **kw: pytest.fail("Unexpected disk read"))
+        assert backend.query("PCB_Drc")["total"] == 1
+    path = tmp_path / "api_index.json"
+    stamp = path.stat().st_mtime_ns
+    path.write_text(json.dumps({"types": [{"name": "NewType"}]}), encoding="utf-8")
+    os.utime(path, ns=(stamp + 1_000_000, stamp + 1_000_000))
+    assert backend.query("NewType")["hits"][0]["name"] == "NewType"
+    assert backend.status(refresh=True)["type_count"] == 3
+
+
+@pytest.mark.parametrize("contents", ["invalid JSON", "[]", '{"docs": []}'])
+def test_docs_detail_recovers_bad_cache(tmp_path, contents):
+    (tmp_path / "docs_detail_cache.json").write_text(contents, encoding="utf-8")
+    backend = JlcedaDocsBackend(client=_FakeCliClient(), cache_dir=tmp_path)
+    assert backend.get("PCB_Drc")["class_name"] == "PCB_Drc"
+
+
+def test_docs_get_forwards_options(adapter, monkeypatch):
+    calls = []
+    monkeypatch.setattr(
+        adapter._docs_backend,
+        "get",
+        lambda doc_id, **kwargs: calls.append((doc_id, kwargs)) or {},
+    )
+    adapter._execute_docs_get(
+        RequestEnvelope(
+            operation="docs.get", payload={"id": "api:PCB_Drc", "max_chars": 0, "refresh": True}
+        ),
+        None,
+    )
+    assert calls == [("api:PCB_Drc", {"max_chars": 0, "refresh": True})]
+
+
+def test_live_rejects_invalid_save_policy_before_cli(adapter):
+    with pytest.raises(ValueError, match="save_policy"):
+        adapter._execute_eda_live_patch(
+            RequestEnvelope(
+                operation="eda.live_patch", payload={"code": "return 1;", "save_policy": "invalid"}
+            ),
+            None,
+        )
+    assert adapter._client.calls == []
 
 
 def test_runtime_adapter_core_operations(tmp_path: Path) -> None:
@@ -572,7 +690,7 @@ def test_unsupported_operations_have_no_side_effects(
     assert adapter._client.calls == []
 
 
-@pytest.mark.parametrize("policy", ["no_save", "auto_save"])
+@pytest.mark.parametrize("policy", [None, "user_approval", "agent_decided", "auto_save", "no_save"])
 def test_live_save_receipt(adapter, policy):
     result = adapter._execute_eda_live_patch(
         RequestEnvelope(
@@ -580,7 +698,7 @@ def test_live_save_receipt(adapter, policy):
         ),
         None,
     )
-    assert result["save_policy"] == policy
+    assert result["save_policy"] == ("user_approval" if policy in {None, "no_save"} else policy)
     assert result["source_disk_state"] == "unknown"
     assert result["target_dirty"] is None
     assert result["save_result"] == "not_saved"

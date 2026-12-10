@@ -2,6 +2,11 @@
 
 All notable changes to `jlceda-agent-bridge` will be documented in this file.
 
+## [0.6.0a3] - 2026-12-10
+
+- **P0 `save_policy` & `docs.get` contract fixes**: Accept `user_approval`/`agent_decided`/`auto_save` (with `no_save` alias) and canonical `path` + `max_chars` on `docs.get`.
+- **Versioned docs caching & atomic writes**: Add in-memory/disk version-keyed docs caches with atomic `os.replace` writes and install-version invalidation; depend on `eda-bridge-runtime>=0.6.0a3,<0.7`.
+
 ## [0.6.0a2] - 2026-12-09
 
 - **Fix silent `code` ignore & real cancellation**: Default `eda.copy_solve` / `background` with `code` to `eval_js` (rejecting conflicting `task`), wire `cli_client.py` to `run_owned_process(kill_tree=True)` with `check_cancellation()` and `max_runtime_seconds`.
