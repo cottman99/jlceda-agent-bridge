@@ -6,6 +6,7 @@
 
 <p align="center">
   <strong>English</strong> · <a href="README.zh-CN.md">简体中文</a> ·
+  <a href="docs/CAPABILITY_MATRIX.md">Capability Matrix</a> ·
   <a href="https://github.com/cottman99/eda-bridge-runtime">EDA Bridge Runtime</a> ·
   <a href="LICENSE">MIT License</a>
 </p>
