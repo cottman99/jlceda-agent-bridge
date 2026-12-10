@@ -399,8 +399,18 @@ class JlcedaAdapter(Adapter):
     ) -> dict[str, Any]:
         del context
         payload = request.payload or {}
-        doc_id = str(payload.get("id") or payload.get("doc_id") or payload.get("symbol") or "")
-        return self._docs_backend.get(doc_id)
+        doc_id = str(
+            payload.get("path")
+            or payload.get("id")
+            or payload.get("doc_id")
+            or payload.get("symbol")
+            or ""
+        )
+        return self._docs_backend.get(
+            doc_id,
+            refresh=bool(payload.get("refresh", False)),
+            max_chars=payload.get("max_chars"),
+        )
 
     def _execute_docs_symbol(
         self, request: RequestEnvelope, context: AdapterContext
@@ -544,9 +554,11 @@ class JlcedaAdapter(Adapter):
                 "use mode='copy_solve' for isolated project copies.",
             )
         target = request.target or {}
-        save_policy = str(payload.get("save_policy") or "no_save")
-        if save_policy not in {"no_save", "auto_save"}:
-            raise ValueError("save_policy must be 'no_save' or 'auto_save'")
+        save_policy = str(payload.get("save_policy") or "user_approval")
+        if save_policy == "no_save":
+            save_policy = "user_approval"
+        if save_policy not in {"user_approval", "agent_decided", "auto_save"}:
+            raise ValueError("save_policy must be 'user_approval', 'agent_decided', or 'auto_save'")
         patch_id = str(payload.get("patch_id") or f"patch_{request.request_id[-8:]}")
         action = str(payload.get("action") or "eval_js").strip().lower()
         code = str(payload.get("code") or "").strip()

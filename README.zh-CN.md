@@ -17,7 +17,7 @@
 1. **双模嘉立创 EDA 专业版扩展包（`extension/` → `.eext`）** — 基于最新 **`@jlceda/pro-api-types@^0.4.33`**
    - **独立零依赖模式（默认，0 外部交互权限，开箱即用）**：在原理图、PCB、符号/封装编辑器或底部立创器件库中选中目标 → 按 **`Ctrl+Shift+C`** 或点击无遮罩悬浮 **Copy for AI Mini-HUD** → 立刻复制 `< 350 tokens` 紧凑工程语义块，贴入 DeepSeek / ChatGPT / Claude / Codex / 豆包秒懂。
    - **高阶连接模式（接入 `eda-bridge-runtime`）**：一键将 `eda.context-ref/v1` 推送至本机 `eda-bridge-runtime`（`POST /v1/contexts` + `copy_to_clipboard: true`），由 Runtime 直接写入双格式剪贴板（**Codex Desktop / VS Code 原生可点击卡片 + DeepSeek Harness 蓝色胶囊 + 11 款客户端实时 MCP Resources**）。
-   - **现网 V4.1.126+ 立即可用 + EDA v5 Day-0 自动解锁 46 个原生右键**：在当前正式版 **V4.1.126** 上通过快捷键、悬浮 HUD、顶部菜单与可选底部库右键即刻工作；启动时自动进行运行态特性探测，一旦升级到 **EDA v5** 自动向 **24 个原理图右键菜单 + 15 个 PCB 右键菜单 + 7 个底部库右键菜单** 注入 `Copy for AI`。
+   - **现网 V4.1.126+ 立即可用 + EDA v5 46 个原生右键按需解锁**：在当前正式版 **V4.1.126** 上通过快捷键、悬浮 HUD、顶部菜单与可选底部库右键即刻工作；在扩展设置开启自动注册右键后，升级到 **EDA v5** 可按需向 **24 个原理图右键菜单 + 15 个 PCB 右键菜单 + 7 个底部库右键菜单** 注入 `Copy for AI`。
    - **AI → 画布反向标注（`SYS_ExternalApi`）**：注册 `jlcedaCopyForAi.highlight` / `locate` / `clearMarkers`，支持 AI 分析完问题后通过 `generateIndicatorMarkers` 与 `doCrossProbeSelect` 直接在画布上圈出问题引脚或违规坐标。
 
 2. **Protocol v2 Python 桥接服务（`src/jlceda_agent_bridge/`）**
