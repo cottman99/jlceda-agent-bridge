@@ -11,7 +11,7 @@
   <a href="LICENSE">MIT License</a>
 </p>
 
-**JLCEDA Agent Bridge (`v0.6.0a4`)** 是 **[EDA Bridge Runtime](https://github.com/cottman99/eda-bridge-runtime)** Protocol v2 生态的第 4 个官方伴生桥接器——与 **Cadence Virtuoso（芯片）**、**Keysight ADS（射频电路）**、**Ansys HFSS（3D 电磁）** 一起，补齐从芯片到量产 PCB 的完整人机协同闭环。
+**JLCEDA Agent Bridge (`v0.6.0a5`)** 是 **[EDA Bridge Runtime](https://github.com/cottman99/eda-bridge-runtime)** Protocol v2 生态的第 4 个官方伴生桥接器——与 **Cadence Virtuoso（芯片）**、**Keysight ADS（射频电路）**、**Ansys HFSS（3D 电磁）** 一起，补齐从芯片到量产 PCB 的完整人机协同闭环。
 
 仓库包含两部分：
 
@@ -50,7 +50,7 @@ npm test
 npm run build
 ```
 
-生成的扩展包位于 `extension/build/jlceda-copy-for-ai-0.6.0.eext`：
+生成的扩展包位于 `extension/build/jlceda-copy-for-ai-0.6.1.eext`：
 1. 打开 **嘉立创 EDA 专业版（推荐最新正式版 `V4.1.126+`）** → **高级 → 扩展管理器 → 导入本地扩展**，选择生成的 `.eext` 文件。
 2. **独立模式零配置可用**：选中器件/走线/库行后按 **`Ctrl+Shift+C`** 或打开顶部菜单的 **Copy for AI 悬浮胶囊**。
 3. **开启连接模式（`eda://c/<id>` 卡片）与原生右键菜单**：在扩展管理器中开启本扩展的 **「外部交互」** 权限，在悬浮胶囊的设置中填入 `eda-runtime serve` 地址与 Token 即可。

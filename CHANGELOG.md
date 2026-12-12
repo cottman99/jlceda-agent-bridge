@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.6.0a5 - 2026-12-12
+
+- The library command now asks you to select a valid library row if its ID is unavailable. It no longer sends the background canvas. Import the attached 0.6.1 extension for this fix.
+
 All notable changes to `jlceda-agent-bridge` will be documented in this file.
 
 ## [0.6.0a3] - 2026-12-10

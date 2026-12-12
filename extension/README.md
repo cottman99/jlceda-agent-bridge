@@ -23,4 +23,4 @@ npm test
 npm run build
 ```
 
-构建完成后将在 `build/jlceda-copy-for-ai-0.6.0.eext` 生成可直接导入嘉立创 EDA 专业版扩展管理器的 `.eext` 安装包。
+构建完成后将在 `build/jlceda-copy-for-ai-0.6.1.eext` 生成可直接导入嘉立创 EDA 专业版扩展管理器的 `.eext` 安装包。

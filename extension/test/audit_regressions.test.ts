@@ -390,3 +390,11 @@ describe('Audit regressions verified against live JLCEDA Pro V4.1.126', () => {
     expect(hudHtml).toContain('settingsDirty = false;');
   });
 });
+
+it.each([undefined, {}, { uuid: '   ' }])('stops the library command on an invalid row %j', async (row) => {
+  const { eda, calls } = createMockEda({ documentType: 3 });
+  Object.assign(eda, { lib_SelectControl: { getSelectedLibraryRowInfo: async () => row } });
+  await expect(runCopyWorkflow(eda, { preferLibrary: true })).rejects.toThrow('底部库');
+  expect(calls.clientUrlRequests).toHaveLength(0);
+  expect(calls.iframesOpened).toHaveLength(0);
+});
