@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.6.1
+
+- Reject missing library selections without copying the background canvas.
+
 ## 0.6.0
 
 - Initial release of **Copy for AI — 嘉立创 EDA 选区 AI 胶囊** (`jlceda-copy-for-ai`).

@@ -70,7 +70,7 @@ export async function extractLibraryContext(
     () => host.lib_SelectControl?.getSelectedLibraryRowInfo?.() ?? Promise.resolve(undefined),
     undefined,
   );
-  if (!row || !row.uuid) {
+  if (!row || typeof row.uuid !== 'string' || !row.uuid.trim()) {
     return undefined;
   }
 

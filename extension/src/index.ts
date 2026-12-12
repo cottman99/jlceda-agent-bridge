@@ -42,7 +42,7 @@ import type {
   SelectionBadgeInfo,
 } from './types';
 
-export const EXTENSION_VERSION = '0.6.0';
+export const EXTENSION_VERSION = '0.6.1';
 
 const SYMBOL_DOC_TYPES = new Set<number>([2, 7, 17, 18, 19, 20, 21, 22, 25, 32]);
 const SCH_DOC_TYPES = new Set<number>([1, 8, 9]);
@@ -167,6 +167,9 @@ export async function captureCurrentContext(
       projectUuid: meta.projectUuid,
       projectName: meta.projectName,
     });
+    if (!extracted) {
+      throw new Error('请在底部库中重新选择有效的器件行，再复制。');
+    }
   }
 
   if (!extracted) {

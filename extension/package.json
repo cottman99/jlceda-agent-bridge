@@ -1,6 +1,6 @@
 {
   "name": "jlceda-copy-for-ai",
-  "version": "0.6.0",
+  "version": "0.6.1",
   "description": "Copy for AI — 嘉立创 EDA / EasyEDA Pro 选区 AI 胶囊扩展，支持零权限悬浮 HUD 与 EDA Bridge Runtime 原生胶囊模式",
   "type": "module",
   "private": true,

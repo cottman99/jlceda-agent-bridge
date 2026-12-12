@@ -11,7 +11,7 @@
   <a href="LICENSE">MIT License</a>
 </p>
 
-**JLCEDA Agent Bridge (`v0.6.0a4`)** is the 4th companion vendor bridge in the **[EDA Bridge Runtime](https://github.com/cottman99/eda-bridge-runtime)** Protocol v2 ecosystem—completing the silicon-to-board stack alongside **Cadence Virtuoso**, **Keysight ADS**, and **Ansys HFSS**.
+**JLCEDA Agent Bridge (`v0.6.0a5`)** is the 4th companion vendor bridge in the **[EDA Bridge Runtime](https://github.com/cottman99/eda-bridge-runtime)** Protocol v2 ecosystem—completing the silicon-to-board stack alongside **Cadence Virtuoso**, **Keysight ADS**, and **Ansys HFSS**.
 
 It ships two tightly integrated pieces in one repository:
 
@@ -70,9 +70,9 @@ npm test
 npm run build
 ```
 
-This produces `extension/build/jlceda-copy-for-ai-0.6.0.eext`.
+This produces `extension/build/jlceda-copy-for-ai-0.6.1.eext`.
 
-1. Open **JLCEDA Pro (嘉立创 EDA 专业版 `V4.1.126+`)** → **高级 → 扩展管理器 → 导入本地扩展**, select `jlceda-copy-for-ai-0.6.0.eext`.
+1. Open **JLCEDA Pro (嘉立创 EDA 专业版 `V4.1.126+`)** → **高级 → 扩展管理器 → 导入本地扩展**, select `jlceda-copy-for-ai-0.6.1.eext`.
 2. **Standalone Mode works immediately with zero extra permissions**: select any schematic component, PCB trace/via, or bottom-library part and press **`Ctrl+Shift+C`** (or open the **Copy for AI Mini-HUD** from the top menu).
 3. **Optional Connected Mode (`eda://c/<id>` cards in Codex / DSH / Claude) & Native Right-Click Menus**:
    - In **扩展管理器 → 已安装 → Copy for AI**, enable **外部交互 (External Interaction)**.
@@ -80,7 +80,7 @@ This produces `extension/build/jlceda-copy-for-ai-0.6.0.eext`.
 
 ---
 
-## Companion Ecosystem (`v0.6.0a4`)
+## Companion Ecosystem (`v0.6.0a5`)
 
 | Package | EDA Domain |
 | :--- | :--- |
