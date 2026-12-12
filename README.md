@@ -11,7 +11,7 @@
   <a href="LICENSE">MIT License</a>
 </p>
 
-**JLCEDA Agent Bridge (`v0.6.0a5`)** is the 4th companion vendor bridge in the **[EDA Bridge Runtime](https://github.com/cottman99/eda-bridge-runtime)** Protocol v2 ecosystem—completing the silicon-to-board stack alongside **Cadence Virtuoso**, **Keysight ADS**, and **Ansys HFSS**.
+**JLCEDA Agent Bridge (`v0.6.0a6`)** is the 4th companion vendor bridge in the **[EDA Bridge Runtime](https://github.com/cottman99/eda-bridge-runtime)** Protocol v2 ecosystem—completing the silicon-to-board stack alongside **Cadence Virtuoso**, **Keysight ADS**, and **Ansys HFSS**.
 
 It ships two tightly integrated pieces in one repository:
 
@@ -80,7 +80,7 @@ This produces `extension/build/jlceda-copy-for-ai-0.6.1.eext`.
 
 ---
 
-## Companion Ecosystem (`v0.6.0a5`)
+## Companion Ecosystem (`v0.6.0a6`)
 
 | Package | EDA Domain |
 | :--- | :--- |
