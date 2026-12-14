@@ -1,6 +1,8 @@
 """JLCEDA and Codex share a rotating endpoint but keep independent MCP sessions."""
 
 import json
+import os
+import tempfile
 import threading
 import urllib.request
 from pathlib import Path
@@ -12,7 +14,14 @@ from jlceda_agent_bridge import codex
 
 def test_pairing_lifecycle(tmp_path: Path, monkeypatch) -> None:
     monkeypatch.setenv("EDA_RUNTIME_HOME", str(tmp_path))
-    state = tmp_path / "jlceda-codex.json"
+    monkeypatch.setattr(tempfile, "tempdir", str(tmp_path / "temp"))
+    state = codex.state_file()
+    assert state.name == "jlceda-codex.json"
+    if os.name == "nt":
+        assert state.parent.parent == (tmp_path / "temp").resolve()
+        monkeypatch.setenv("EDA_RUNTIME_HOME", str(tmp_path / "other"))
+        assert state != codex.state_file()
+        monkeypatch.setenv("EDA_RUNTIME_HOME", str(tmp_path))
     seen = []
 
     def serve_mcp_stdio(*, control):

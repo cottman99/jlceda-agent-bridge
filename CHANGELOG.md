@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.6.0a6.post2 - 2026-12-14
+
+- Place Windows pairing metadata under the user's temporary directory. Pro 4.1.126 could not read the default Runtime profile path. Re-run `jlceda-agent codex --show-path` and update the path in Connected mode. Existing selections stay in the original store.
+
 ## 0.6.0a6.post1 - 2026-12-14
 
 - Install the 0.6.3 extension with the matching Runtime. Pro 4.1.126 now finds the injected SDK and can send chunked PCB selections.
