@@ -41,6 +41,27 @@ function makePcbVia(id: string, net: string, x: number, y: number) {
 }
 
 describe('PCB extractor', () => {
+  it('matches the properties pane with a shifted origin and retains native bbox units', async () => {
+    const { eda } = createMockEda({ documentType: 3 });
+    const comp = {
+      getState_PrimitiveType: () => 'Component',
+      getState_PrimitiveId: () => 'u20',
+      getState_Designator: () => 'U20',
+      getState_X: () => 646.0316,
+      getState_Y: () => 2436.246,
+    };
+    eda.pcb_Document = { getCanvasOrigin: async () => ({ offsetX: 0.0031, offsetY: 3543.2821 }) } as any;
+    eda.pcb_SelectControl = {
+      getAllSelectedPrimitives: async () => [comp, makePcbVia('v', 'SD', 646.0316, 2436.246)],
+    } as any;
+    const { pcb } = await extractPcbContext(eda, { documentType: 'pcb(3)', isFootprintEditor: false });
+    expect(pcb?.positionFrame).toBe('canvas');
+    expect(pcb?.components[0]).toMatchObject({ xMm: 16.409, yMm: -28.119 });
+    expect(pcb?.vias[0]).toMatchObject({ xMm: 16.409, yMm: -28.119 });
+    expect(pcb?.bboxFrame).toBe('data');
+    expect(pcb?.bbox).toMatchObject({ min_x: 646.0316, min_y: 2436.246, unit: 'mil' });
+  });
+
   it('extracts track getEntireTrack length/vias, diff-pair ΔL, equal-length group, stackup, and nearby DRC', async () => {
     const { eda } = createMockEda({ documentType: 3, pcbName: 'MainBoard' });
 
@@ -228,6 +249,8 @@ describe('PCB extractor', () => {
     });
 
     expect(extracted.pcb?.components[0].bbox3dMm).toEqual({ dx: 18, dy: 25.5, dz: 3.2 });
+    expect(extracted.pcb?.positionFrame).toBe('data');
+    expect(extracted.pcb?.components[0]).toMatchObject({ xMm: 25.4, yMm: 25.4 });
 
     // Empty selection -> Board overview
     eda.pcb_SelectControl = { getAllSelectedPrimitives: async () => [] } as any;

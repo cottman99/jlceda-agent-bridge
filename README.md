@@ -11,7 +11,7 @@
   <a href="LICENSE">MIT License</a>
 </p>
 
-**JLCEDA Agent Bridge (`v0.6.0a6.post2`)** is the 4th companion vendor bridge in the **[EDA Bridge Runtime](https://github.com/cottman99/eda-bridge-runtime)** Protocol v2 ecosystem—completing the silicon-to-board stack alongside **Cadence Virtuoso**, **Keysight ADS**, and **Ansys HFSS**.
+**JLCEDA Agent Bridge (`v0.6.0a6.post3`)** is the 4th companion vendor bridge in the **[EDA Bridge Runtime](https://github.com/cottman99/eda-bridge-runtime)** Protocol v2 ecosystem—completing the silicon-to-board stack alongside **Cadence Virtuoso**, **Keysight ADS**, and **Ansys HFSS**.
 
 It ships two tightly integrated pieces in one repository:
 
@@ -51,14 +51,14 @@ Select a PCB component, choose **Copy for AI → Copy for AI (当前选区)** an
 
 ### 1. Install the matching packages
 
-Use Python 3.10+, JLCEDA Pro Desktop with its CLI and Codex Desktop under one Windows account with the same temporary directory. Keep one JLCEDA project window open. Unzip the [Windows bundle](https://github.com/cottman99/jlceda-agent-bridge/releases/download/v0.6.0a6.post2/jlceda-codex-windows-0.6.0a6.post2.zip) and run these commands in PowerShell from the extracted directory. The installer enables the extension, header menu and external interactions to read the local pairing file and send selections to the loopback service.
+Use Python 3.10+, JLCEDA Pro Desktop with its CLI and Codex Desktop under one Windows account with the same temporary directory. Keep one JLCEDA project window open. Unzip the [Windows bundle](https://github.com/cottman99/jlceda-agent-bridge/releases/download/v0.6.0a6.post3/jlceda-codex-windows-0.6.0a6.post3.zip) and run these commands in PowerShell from the extracted directory. The installer enables the extension, header menu and external interactions to read the local pairing file and send selections to the loopback service.
 
 ```powershell
 $dir = Join-Path $HOME ".jlceda-codex"
 py -3 -m venv $dir
 $agent = Join-Path $dir "Scripts\jlceda-agent.exe"
-& "$dir\Scripts\python.exe" -m pip install --no-index --find-links . "jlceda-agent-bridge==0.6.0a6.post2"
-& $agent extension install --eext .\jlceda-copy-for-ai-0.6.3.eext
+& "$dir\Scripts\python.exe" -m pip install --no-index --find-links . "jlceda-agent-bridge==0.6.0a6.post3"
+& $agent extension install --eext .\jlceda-copy-for-ai-0.6.4.eext
 & $agent codex --show-path
 ```
 
@@ -72,7 +72,7 @@ Keep the last printed **path**. The file appears when the service starts. It con
 ### 3. Pair once and verify the same selection
 
 1. Open **Copy for AI → 设置 / 连接 EDA Bridge Runtime**. Select **Connected**, enter the absolute path from step 1 under **Codex 配对文件**, click **测试连接** and then **保存设置**. Close the panel.
-2. Select a PCB component. Choose **Copy for AI → Copy for AI (当前选区)**. Check the designator in the confirmation, then press **Ctrl+V** in a local Codex Desktop chat. Look for a resource chip with that designator.
+2. Select a PCB component. Choose **Copy for AI → Copy for AI (当前选区)**. Check the designator in the confirmation, then press **Ctrl+V** in a local Codex Desktop chat. Look for one resource mention with that designator. Depending on the editor version, it can appear as a blue inline label or a rounded chip.
 3. Send the chip with “Read only this resource. Return the designator, object ID and coordinates. Mark absent fields unknown.” Compare with the selected object. A plain link or an unreadable resource fails this check.
 
 If copying fails, avoid pasting stale clipboard data. Check external interactions, the pairing path and service status. HTTP 400 can indicate an older receiver. Upgrade both packages. For plain text, check Connected mode, the exact server name `eda-bridge-runtime` and normal paste.

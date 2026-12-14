@@ -3,7 +3,7 @@
   "uuid": "8c4e1a2b9f0d47c3a6e5b1d8c2f40917",
   "displayName": "Copy for AI — 嘉立创 EDA 选区 AI 胶囊",
   "description": "一键将嘉立创 EDA / EasyEDA Pro 当前选区（原理图器件与一跳邻接网络、PCB 走线/差分对/叠层/DRC、器件库 LCSC 参数）压缩为高密度 AI 语义上下文或 eda://c/<id> 上下文胶囊。",
-  "version": "0.6.3",
+  "version": "0.6.4",
   "publisher": "jlceda-agent-bridge",
   "engines": {
     "eda": "^2.2.0"

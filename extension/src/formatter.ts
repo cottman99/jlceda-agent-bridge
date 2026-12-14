@@ -307,6 +307,7 @@ function formatSchLines(docName: string, sch: SchExtractedData): string[] {
 
 function formatPcbLines(docName: string, pcb: PcbExtractedData): string[] {
   const lines: string[] = [];
+  if (pcb.positionFrame === 'data') lines.push('XY: data origin (canvas origin unavailable)');
 
   if (pcb.kind === 'footprint_editor') {
     lines.push(`[JLCEDA:FP | ${docName} | ${pcb.pads.length} pads]`);
@@ -614,6 +615,7 @@ export function formatContextBundle(
     scope: extracted.scope,
     ids: [...extracted.selection.primitive_ids].sort(),
     designators: [...extracted.selection.designators].sort(),
+    positionFrame: extracted.pcb?.positionFrame,
     nets: [...extracted.selection.nets].sort(),
     summary,
   });
