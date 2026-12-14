@@ -2,8 +2,10 @@
 
 from __future__ import annotations
 
+import hashlib
 import os
 import sys
+import tempfile
 import threading
 from contextlib import contextmanager
 from pathlib import Path
@@ -12,7 +14,13 @@ from pathlib import Path
 def state_file() -> Path:
     from eda_bridge_runtime.resources import runtime_home
 
-    return runtime_home().resolve() / "jlceda-codex.json"
+    home = runtime_home().resolve()
+    if os.name == "nt":
+        # Pro 4.1.126 can read the user's temp tree but not arbitrary profile files.
+        # Separate endpoints for independent Runtime homes, leaving the DB in place.
+        key = hashlib.sha256(os.path.normcase(str(home)).encode()).hexdigest()[:16]
+        return Path(tempfile.gettempdir()).resolve() / f"jlceda-{key}" / "jlceda-codex.json"
+    return home / "jlceda-codex.json"
 
 
 @contextmanager
