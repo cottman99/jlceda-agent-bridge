@@ -2,7 +2,7 @@
 
 **[Codex Desktop 配对与安装](../README.zh-CN.md#快速上手)**
 
-单独导入扩展默认复制文本。要复制资源卡片，使用 0.6.3 扩展和 0.6.0a6.post1 接收端，在 Connected 模式配置配对文件并保存。
+单独导入扩展默认复制文本。要复制资源卡片，使用 0.6.4 扩展和 0.6.0a6.post1 接收端，在 Connected 模式配置配对文件并保存。
 
 ## 核心能力
 
@@ -25,4 +25,4 @@ npm test
 npm run build
 ```
 
-构建完成后将在 `build/jlceda-copy-for-ai-0.6.3.eext` 生成可直接导入嘉立创 EDA 专业版扩展管理器的 `.eext` 安装包。
+构建完成后将在 `build/jlceda-copy-for-ai-0.6.4.eext` 生成可直接导入嘉立创 EDA 专业版扩展管理器的 `.eext` 安装包。

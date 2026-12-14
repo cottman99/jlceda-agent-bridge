@@ -1,4 +1,4 @@
-# JLCEDA Agent Bridge — Capability, Version & Boundary Matrix (`v0.6.0a6.post2`)
+# JLCEDA Agent Bridge — Capability, Version & Boundary Matrix (`v0.6.0a6.post3`)
 
 This document is the single source of truth for **JLCEDA Pro / EasyEDA Pro (嘉立创 EDA 专业版)** capabilities, version/OS coverage, `Copy for AI` surface precision, and confirmed vendor API boundaries. It is updated as JLCEDA Pro versions and bridge capabilities evolve.
 

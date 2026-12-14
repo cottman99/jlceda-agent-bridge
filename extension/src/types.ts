@@ -339,6 +339,8 @@ export interface PcbBoardOverview {
 }
 
 export interface PcbExtractedData {
+  positionFrame?: 'canvas' | 'data';
+  bboxFrame?: 'data';
   kind: 'pcb_selection' | 'pcb_overview' | 'footprint_editor';
   components: PcbComponentSummary[];
   pads: PcbPadSummary[];

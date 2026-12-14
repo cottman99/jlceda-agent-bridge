@@ -11,7 +11,7 @@
   <a href="LICENSE">MIT License</a>
 </p>
 
-**JLCEDA Agent Bridge (`v0.6.0a6.post2`)** 是 **[EDA Bridge Runtime](https://github.com/cottman99/eda-bridge-runtime)** Protocol v2 生态的第 4 个官方伴生桥接器——与 **Cadence Virtuoso（芯片）**、**Keysight ADS（射频电路）**、**Ansys HFSS（3D 电磁）** 一起，补齐从芯片到量产 PCB 的完整人机协同闭环。
+**JLCEDA Agent Bridge (`v0.6.0a6.post3`)** 是 **[EDA Bridge Runtime](https://github.com/cottman99/eda-bridge-runtime)** Protocol v2 生态的第 4 个官方伴生桥接器——与 **Cadence Virtuoso（芯片）**、**Keysight ADS（射频电路）**、**Ansys HFSS（3D 电磁）** 一起，补齐从芯片到量产 PCB 的完整人机协同闭环。
 
 仓库包含两部分：
 
@@ -39,14 +39,14 @@
 
 ### 1. 安装配套文件
 
-准备 Python 3.10 或更新版本、嘉立创专业版桌面客户端及其 CLI、Codex Desktop。用同一 Windows 账户运行，保持两端的临时目录一致。先打开一个嘉立创工程，只保留一个编辑器窗口。下载 [Windows 配套包](https://github.com/cottman99/jlceda-agent-bridge/releases/download/v0.6.0a6.post2/jlceda-codex-windows-0.6.0a6.post2.zip) 并解压。在解压目录打开 PowerShell，执行以下命令。安装命令会启用扩展、顶部菜单和外部交互权限，供扩展读取本机配对文件并向本机服务发送选区。
+准备 Python 3.10 或更新版本、嘉立创专业版桌面客户端及其 CLI、Codex Desktop。用同一 Windows 账户运行，保持两端的临时目录一致。先打开一个嘉立创工程，只保留一个编辑器窗口。下载 [Windows 配套包](https://github.com/cottman99/jlceda-agent-bridge/releases/download/v0.6.0a6.post3/jlceda-codex-windows-0.6.0a6.post3.zip) 并解压。在解压目录打开 PowerShell，执行以下命令。安装命令会启用扩展、顶部菜单和外部交互权限，供扩展读取本机配对文件并向本机服务发送选区。
 
 ```powershell
 $dir = Join-Path $HOME ".jlceda-codex"
 py -3 -m venv $dir
 $agent = Join-Path $dir "Scripts\jlceda-agent.exe"
-& "$dir\Scripts\python.exe" -m pip install --no-index --find-links . "jlceda-agent-bridge==0.6.0a6.post2"
-& $agent extension install --eext .\jlceda-copy-for-ai-0.6.3.eext
+& "$dir\Scripts\python.exe" -m pip install --no-index --find-links . "jlceda-agent-bridge==0.6.0a6.post3"
+& $agent extension install --eext .\jlceda-copy-for-ai-0.6.4.eext
 & $agent codex --show-path
 ```
 
@@ -60,7 +60,7 @@ $agent = Join-Path $dir "Scripts\jlceda-agent.exe"
 ### 3. 配对一次，验证同一张卡片
 
 1. 嘉立创顶部 **Copy for AI → 设置 / 连接 EDA Bridge Runtime**，输出模式选 **Connected 胶囊模式**。在 **Codex 配对文件** 中填入第 1 步输出的绝对路径。点击 **测试连接**，成功后点 **保存设置** 并关闭面板。
-2. 在 PCB 上选中一个器件，点 **Copy for AI → Copy for AI (当前选区)**。看到“已复制”并核对位号。到 Codex Desktop 的本地对话按 **Ctrl+V**，确认出现带位号的资源胶囊。
+2. 在 PCB 上选中一个器件，点 **Copy for AI → Copy for AI (当前选区)**。看到“已复制”并核对位号。到 Codex Desktop 的本地对话按 **Ctrl+V**，确认位号被识别为一个整体的资源引用。不同版本可能显示成蓝色行内标签或圆角胶囊。
 3. 随胶囊发送“只读这张卡片，列出器件位号、对象 ID 和坐标，缺失项标为未知”。核对返回值与刚才的选区。只看到链接或文本，或 AI 无法读取该资源，都表示验证尚未通过。
 
 **排查**　出现“未复制卡片”时请勿粘贴旧内容。先检查服务、扩展外部交互权限及配对路径。HTTP 400 常见于旧服务，请同时升级接收端和扩展。只有文本时检查 Connected 模式、MCP 名称 `eda-bridge-runtime` 和本地对话，使用普通粘贴。不要用只粘贴文本的快捷键。

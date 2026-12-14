@@ -161,7 +161,18 @@ function matchesIdentifierToken(text: string, token: string): boolean {
   return pattern.test(text);
 }
 
-function extractPad(pad: any, layerMap: Map<number, string>): { summary: PcbPadSummary; xMil: number; yMil: number } {
+function pcbCoordinates(origin?: { offsetX: number; offsetY: number }) {
+  const valid = origin && Number.isFinite(origin.offsetX) && Number.isFinite(origin.offsetY);
+  const offsetX = valid ? origin.offsetX : 0;
+  const offsetY = valid ? origin.offsetY : 0;
+  return {
+    frame: valid ? 'canvas' as const : 'data' as const,
+    x: (mil: number) => roundNum(milToMm(mil - offsetX), 3),
+    y: (mil: number) => roundNum(milToMm(mil - offsetY), 3),
+  };
+}
+
+function extractPad(pad: any, layerMap: Map<number, string>, coords: ReturnType<typeof pcbCoordinates>): { summary: PcbPadSummary; xMil: number; yMil: number } {
   const xMil = safeCall(() => Number(pad?.getState_X?.() ?? 0), 0);
   const yMil = safeCall(() => Number(pad?.getState_Y?.() ?? 0), 0);
   const parentComponentId = safeCall(() => {
@@ -180,8 +191,8 @@ function extractPad(pad: any, layerMap: Map<number, string>): { summary: PcbPadS
         return typeof n === 'string' && n.trim() ? n.trim() : undefined;
       }, undefined),
       layer: layerLabel(safeCall(() => pad?.getState_Layer?.(), 1), layerMap),
-      xMm: roundNum(milToMm(xMil), 2),
-      yMm: roundNum(milToMm(yMil), 2),
+      xMm: coords.x(xMil),
+      yMm: coords.y(yMil),
       shape: formatPadShape(safeCall(() => pad?.getState_Pad?.(), undefined)),
       hole: formatPadHole(safeCall(() => pad?.getState_Hole?.(), undefined)),
       maskExpansion: formatMaskExpansion(
@@ -317,6 +328,10 @@ export async function extractPcbContext(
   const warnings: string[] = [];
   const edaVersion = getEdaVersion(host);
   const { stackup, layerMap } = await extractStackup(host);
+  // Match the properties pane. Keep bbox and DRC proximity in native data mils.
+  const coords = pcbCoordinates(await safeAsync(
+    () => host.pcb_Document!.getCanvasOrigin(), undefined,
+  ));
 
   const target = {
     project_uuid: docInfo.projectUuid,
@@ -351,13 +366,15 @@ export async function extractPcbContext(
 
     let bbox: ContextBBox | undefined;
     const pads: PcbPadSummary[] = rawPads.map((p) => {
-      const parsed = extractPad(p, layerMap);
+      const parsed = extractPad(p, layerMap, coords);
       bbox = updateBBox(bbox, parsed.xMil, parsed.yMil);
       return parsed.summary;
     });
 
     const pcbData: PcbExtractedData = {
       kind: 'footprint_editor',
+      positionFrame: coords.frame,
+      bboxFrame: 'data',
       components: [],
       pads,
       tracks: [],
@@ -415,8 +432,8 @@ export async function extractPcbContext(
             ruleName: String(v.ruleName ?? ''),
             errorType: String(v.errorType ?? ''),
             explanation: v.explanation ? String(v.explanation) : undefined,
-            xMm: typeof v.position?.x === 'number' ? roundNum(milToMm(v.position.x), 2) : undefined,
-            yMm: typeof v.position?.y === 'number' ? roundNum(milToMm(v.position.y), 2) : undefined,
+            xMm: typeof v.position?.x === 'number' ? coords.x(v.position.x) : undefined,
+            yMm: typeof v.position?.y === 'number' ? coords.y(v.position.y) : undefined,
             obj1: v.obj1,
             obj2: v.obj2,
           }))
@@ -424,6 +441,7 @@ export async function extractPcbContext(
 
     const pcbData: PcbExtractedData = {
       kind: 'pcb_overview',
+      positionFrame: coords.frame,
       components: [],
       pads: [],
       tracks: [],
@@ -515,8 +533,8 @@ export async function extractPcbContext(
         name: safeCall(() => prim?.getState_Name?.(), undefined),
         footprint: safeCall(() => prim?.getState_Footprint?.()?.name, undefined),
         layer: layerLabel(safeCall(() => prim?.getState_Layer?.(), 1), layerMap),
-        xMm: roundNum(milToMm(xMil), 2),
-        yMm: roundNum(milToMm(yMil), 2),
+        xMm: coords.x(xMil),
+        yMm: coords.y(yMil),
         rotation: safeCall(() => Number(prim?.getState_Rotation?.() ?? 0), 0),
         manufacturerId: safeCall(() => prim?.getState_ManufacturerId?.(), undefined),
         supplierId: safeCall(() => prim?.getState_SupplierId?.(), undefined),
@@ -524,7 +542,7 @@ export async function extractPcbContext(
         nets: Array.from(padNets),
       });
     } else if (pType === 'Pad' || pType === 'ComponentPad') {
-      const parsed = extractPad(prim, layerMap);
+      const parsed = extractPad(prim, layerMap, coords);
       bbox = updateBBox(bbox, parsed.xMil, parsed.yMil);
       if (parsed.summary.net) selectedNetSet.add(parsed.summary.net);
       if (parsed.summary.parentComponentId && host.pcb_PrimitiveComponent?.get) {
@@ -594,8 +612,8 @@ export async function extractPcbContext(
       vias.push({
         primitiveId: id,
         net,
-        xMm: roundNum(milToMm(xMil), 2),
-        yMm: roundNum(milToMm(yMil), 2),
+        xMm: coords.x(xMil),
+        yMm: coords.y(yMil),
         diameterMm: roundNum(milToMm(safeCall(() => Number(prim?.getState_Diameter?.() ?? 0), 0)), 3),
         holeDiameterMm: roundNum(
           milToMm(safeCall(() => Number(prim?.getState_HoleDiameter?.() ?? 0), 0)),
@@ -754,8 +772,8 @@ export async function extractPcbContext(
           ruleName: String(v.ruleName ?? ''),
           errorType: String(v.errorType ?? ''),
           explanation: v.explanation ? String(v.explanation) : undefined,
-          xMm: typeof v.position?.x === 'number' ? roundNum(milToMm(v.position.x), 2) : undefined,
-          yMm: typeof v.position?.y === 'number' ? roundNum(milToMm(v.position.y), 2) : undefined,
+          xMm: typeof v.position?.x === 'number' ? coords.x(v.position.x) : undefined,
+          yMm: typeof v.position?.y === 'number' ? coords.y(v.position.y) : undefined,
           obj1: obj1 || undefined,
           obj2: obj2 || undefined,
         });
@@ -775,6 +793,8 @@ export async function extractPcbContext(
 
   const pcbData: PcbExtractedData = {
     kind: 'pcb_selection',
+    positionFrame: coords.frame,
+    bboxFrame: 'data',
     components,
     pads,
     tracks,

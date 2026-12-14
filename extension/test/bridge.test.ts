@@ -241,7 +241,7 @@ describe('Bridge delivery (Connected vs Standalone) & External API', () => {
     expect(calls.externalApis.has('jlcedaCopyForAi.status')).toBe(true);
 
     const status = calls.externalApis.get('jlcedaCopyForAi.status')!();
-    expect(status.version).toBe('0.6.3');
+    expect(status.version).toBe('0.6.4');
     expect(status.edaVersion).toBe('4.1.126');
 
     const highlightRes = await calls.externalApis.get('jlcedaCopyForAi.highlight')!({

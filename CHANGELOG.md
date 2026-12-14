@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.6.0a6.post3 - 2026-12-14
+
+- Match PCB positions to the editor's properties pane, including a shifted canvas origin. The extension labels the position frame and keeps the selection bounds in native data coordinates.
+- Codex may show a blue inline resource mention. Check the object ID and coordinates after sending the reference.
+
 ## 0.6.0a6.post2 - 2026-12-14
 
 - Place Windows pairing metadata under the user's temporary directory. Pro 4.1.126 could not read the default Runtime profile path. Re-run `jlceda-agent codex --show-path` and update the path in Connected mode. Existing selections stay in the original store.

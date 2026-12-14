@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.6.4
+
+- Report PCB positions in canvas coordinates when available. Label the data-origin fallback and keep native bounding boxes for location and DRC checks.
+
 ## 0.6.3
 
 - Pair once with the local Codex endpoint and read the current port and token on each copy.
