@@ -310,7 +310,12 @@
       </div>
 
       <div class="field">
-        <label for="optUrl">EDA Bridge Runtime URL</label>
+        <label for="optStateFile">Codex 配对文件（填绝对路径，自动读取端口和令牌）</label>
+        <input id="optStateFile" type="text" placeholder="jlceda-agent codex --show-path 的输出" />
+      </div>
+
+      <div class="field">
+        <label for="optUrl">备用手动配置（配对文件留空时生效）</label>
         <input id="optUrl" type="text" value="http://127.0.0.1:18765" placeholder="http://127.0.0.1:18765" />
       </div>
 
@@ -364,6 +369,7 @@
         btnCopyLink: document.getElementById('btnCopyLink'),
         btnManualCopy: document.getElementById('btnManualCopy'),
         optMode: document.getElementById('optMode'),
+        optStateFile: document.getElementById('optStateFile'),
         optUrl: document.getElementById('optUrl'),
         optToken: document.getElementById('optToken'),
         optAutoDiscover: document.getElementById('optAutoDiscover'),
@@ -383,6 +389,7 @@
       function syncSettingsInputs(settings) {
         if (!settings) return;
         els.optMode.value = settings.outputMode || 'auto';
+        els.optStateFile.value = settings.runtimeStateFile || '';
         els.optUrl.value = settings.runtimeUrl || 'http://127.0.0.1:18765';
         els.optToken.value = settings.runtimeToken || '';
         els.optAutoDiscover.checked = Boolean(settings.autoDiscoverRuntime);
@@ -392,6 +399,7 @@
 
       for (const inputEl of [
         els.optMode,
+        els.optStateFile,
         els.optUrl,
         els.optToken,
         els.optAutoDiscover,
@@ -525,7 +533,7 @@
             setStatus('内容已选中，点击「复制文本」或按 Ctrl+C', 'warn');
           }
         } else {
-          setStatus(payload.deliveryNote || '已更新上下文', 'ok');
+          setStatus('未复制卡片。' + (payload.deliveryNote || '请重新复制'), 'warn');
         }
       }
 
@@ -602,9 +610,9 @@
         setStatus(ok ? '✓ 已复制胶囊链接 ' + lastPayload.contextRef.uri : '复制胶囊链接失败', ok ? 'ok' : 'warn');
       });
 
-      els.btnSaveSettings.addEventListener('click', () => {
-        settingsDirty = false;
-        const nextSettings = {
+      function settingsInputs() {
+        return {
+          runtimeStateFile: els.optStateFile.value.trim(),
           outputMode: els.optMode.value,
           runtimeUrl: els.optUrl.value.trim() || 'http://127.0.0.1:18765',
           runtimeToken: els.optToken.value.trim(),
@@ -612,16 +620,20 @@
           autoRegisterRightClickMenus: els.optAutoMenus.checked,
           enableV4BottomLibraryMenu: els.optV4LibMenu.checked,
         };
+      }
+      els.btnSaveSettings.addEventListener('click', () => {
+        settingsDirty = false;
+        const nextSettings = settingsInputs();
         lastSettings = nextSettings;
         sendCommand('save_settings', {
           settings: nextSettings,
         });
-        setStatus('✓ 设置已保存', 'ok');
+        setStatus('已提交设置，请查看编辑器提示', 'info');
         toggleSettings(false);
       });
 
       els.btnTestRuntime.addEventListener('click', () => {
-        sendCommand('test_runtime');
+        sendCommand('test_runtime', { settings: settingsInputs() });
       });
 
       els.btnRegisterMenus.addEventListener('click', () => {

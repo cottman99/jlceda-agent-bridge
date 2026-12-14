@@ -349,10 +349,11 @@ describe('Audit regressions verified against live JLCEDA Pro V4.1.126', () => {
       },
     } as any;
     eda.sys_ClientUrl = {
-      request: async () => ({
+      request: async (_url: string, _method: string, data: string) => ({
         ok: true,
         status: 200,
         json: async () => ({
+          ...JSON.parse(data),
           clipboard_copied: false,
           copy_link: '[JLCEDA · Sheet1](eda://c/abc123)',
         }),
@@ -367,12 +368,12 @@ describe('Audit regressions verified against live JLCEDA Pro V4.1.126', () => {
       expect(result.hudOpened).toBe(true);
       expect(iframeOpens).toBe(1);
       expect(
-        calls.toasts.some((t) => t.level === 'warn' && t.message.includes('剪贴板写入失败')),
+        calls.toasts.some((t) => t.level === 'warn' && t.message.includes('未复制卡片')),
       ).toBe(true);
       expect(calls.toasts.some((t) => t.message.startsWith('已复制'))).toBe(false);
       expect(
         calls.messageBusPublished.some(
-          (p) => p.topic.endsWith('payload') && p.message?.autoCopy === true,
+          (p) => p.topic.endsWith('payload') && p.message?.autoCopy === false,
         ),
       ).toBe(true);
     } finally {

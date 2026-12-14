@@ -11,13 +11,13 @@
   <a href="LICENSE">MIT License</a>
 </p>
 
-**JLCEDA Agent Bridge (`v0.6.0a6`)** is the 4th companion vendor bridge in the **[EDA Bridge Runtime](https://github.com/cottman99/eda-bridge-runtime)** Protocol v2 ecosystem—completing the silicon-to-board stack alongside **Cadence Virtuoso**, **Keysight ADS**, and **Ansys HFSS**.
+**JLCEDA Agent Bridge (`v0.6.0a6.post1`)** is the 4th companion vendor bridge in the **[EDA Bridge Runtime](https://github.com/cottman99/eda-bridge-runtime)** Protocol v2 ecosystem—completing the silicon-to-board stack alongside **Cadence Virtuoso**, **Keysight ADS**, and **Ansys HFSS**.
 
 It ships two tightly integrated pieces in one repository:
 
 1. **Dual-Mode JLCEDA Pro `.eext` Extension (`extension/`)** — built against **`@jlceda/pro-api-types@^0.4.33`**
    - **Standalone Mode (Zero External Permission, Zero Local Backend)**: Select components, pins, wires, PCB tracks, vias, differential pairs, or LCSC library rows → press **`Ctrl+Shift+C`** or click the modeless **Copy for AI Mini-HUD** → copies a compact `< 350 token` semantic context block ready for DeepSeek, ChatGPT, Claude, Codex, or Doubao.
-   - **Connected Mode (`eda-bridge-runtime`)**: Posts `eda.context-ref/v1` directly to local `eda-bridge-runtime` (`POST /v1/contexts` with `copy_to_clipboard: true`) so `Ctrl+V` turns into **native clickable cards in Codex Desktop / VS Code**, **blue inline chips in DeepSeek Harness**, and live **MCP Resources** across 11 AI clients.
+   - **Connected mode** writes a resource mention and a Markdown link to the Windows clipboard. See [Codex setup](#quick-start).
    - **V4.1.126+ Ready + Day-0 EDA v5 Auto-Unlock**: Works today on official **V4.1.126** via `Ctrl+Shift+C`, modeless Mini-HUD, top header menus, and opt-in bottom-library right-click (`sys_RightClickMenu.changeMenu`), and automatically activates **46 native right-click hooks** (`24` schematic + `15` PCB + `7` bottom library) the instant it runs on **EDA v5** (`SCH_RightClickMenu` / `PCB_RightClickMenu` / `SYS_RightClickMenu.insertMenuItem`).
    - **Reverse AI → Canvas Highlighting (`SYS_ExternalApi`)**: Exposes `jlcedaCopyForAi.highlight`, `locate`, and `clearMarkers` (`dmt_EditorControl.generateIndicatorMarkers` + `doCrossProbeSelect`) so AI agents can visually circle findings back on your schematic or PCB.
 
@@ -45,40 +45,37 @@ It ships two tightly integrated pieces in one repository:
 
 ## Quick Start
 
-### 1. Install the Python Bridge & Connect to `eda-bridge-runtime`
+**Windows · JLCEDA Pro 4.1.126 · Codex Desktop**
 
-```bash
-pip install -e .
-jlceda-agent --pretty doctor
-eda-runtime connect --local
+Select a PCB component, choose **Copy for AI → Copy for AI (当前选区)** and press **Ctrl+V** in a local Codex Desktop chat. Pair once before first use. Importing the extension alone defaults to plain text.
+
+### 1. Install the matching packages
+
+Use Python 3.10+, JLCEDA Pro Desktop with its CLI and Codex Desktop under one Windows account. Keep one JLCEDA project window open. Unzip the [Windows bundle](https://github.com/cottman99/jlceda-agent-bridge/releases/download/v0.6.0a6.post1/jlceda-codex-windows-0.6.0a6.post1.zip) and run these commands in PowerShell from the extracted directory. The installer enables the extension, header menu and external interactions to read the local pairing file and send selections to the loopback service.
+
+```powershell
+$dir = Join-Path $HOME ".jlceda-codex"
+py -3 -m venv $dir
+$agent = Join-Path $dir "Scripts\jlceda-agent.exe"
+& "$dir\Scripts\python.exe" -m pip install --no-index --find-links . "jlceda-agent-bridge==0.6.0a6.post1"
+& $agent extension install --eext .\jlceda-copy-for-ai-0.6.3.eext
+& $agent codex --show-path
 ```
 
-Verify local API docs and active sessions:
+Keep the last printed **path**. The file appears when the service starts. It contains a token and must stay private.
 
-```bash
-jlceda-agent --pretty docs query SelectControl
-jlceda-agent --pretty docs get api:PCB_Drc.getDrcResult
-jlceda-agent --pretty context list
-```
+### 2. Choose one connection
 
-### 2. Build & Install the `.eext` Extension in JLCEDA Pro (`V4.1.126+`)
+- **New MCP setup**. Run `codex mcp add eda-bridge-runtime -- "$agent" codex`. Quit and reopen Codex Desktop and open a local chat. Codex now starts the receiver. Without the codex command, add the same STDIO server in MCP settings using the full path printed by `$agent` as the command and `codex` as the argument.
+- **Existing eda-bridge-runtime MCP or plugin**. Keep it and run `& $agent codex --sidecar` in the same window. Leave it running during use. On subsequent starts run `& "$HOME\.jlceda-codex\Scripts\jlceda-agent.exe" codex --sidecar`. Both processes must share the same Runtime home, including any custom `EDA_RUNTIME_HOME`.
 
-```bash
-cd extension
-npm install
-npm test
-npm run build
-```
+### 3. Pair once and verify the same selection
 
-This produces `extension/build/jlceda-copy-for-ai-0.6.1.eext`.
+1. Open **Copy for AI → 设置 / 连接 EDA Bridge Runtime**. Select **Connected**, enter the absolute path from step 1 under **Codex 配对文件**, click **测试连接** and then **保存设置**. Close the panel.
+2. Select a PCB component. Choose **Copy for AI → Copy for AI (当前选区)**. Check the designator in the confirmation, then press **Ctrl+V** in a local Codex Desktop chat. Look for a resource chip with that designator.
+3. Send the chip with “Read only this resource. Return the designator, object ID and coordinates. Mark absent fields unknown.” Compare with the selected object. A plain link or an unreadable resource fails this check.
 
-1. Open **JLCEDA Pro (嘉立创 EDA 专业版 `V4.1.126+`)** → **高级 → 扩展管理器 → 导入本地扩展**, select `jlceda-copy-for-ai-0.6.1.eext`.
-2. **Standalone Mode works immediately with zero extra permissions**: select any schematic component, PCB trace/via, or bottom-library part and press **`Ctrl+Shift+C`** (or open the **Copy for AI Mini-HUD** from the top menu).
-3. **Optional Connected Mode (`eda://c/<id>` cards in Codex / DSH / Claude) & Native Right-Click Menus**:
-   - In **扩展管理器 → 已安装 → Copy for AI**, enable **外部交互 (External Interaction)**.
-   - Open HUD **Settings**, paste your `eda-bridge-runtime` loopback URL (`http://127.0.0.1:18765`) and Bearer token from `eda-runtime serve`, and toggle **Connected Mode**.
-
----
+If copying fails, avoid pasting stale clipboard data. Check external interactions, the pairing path and service status. HTTP 400 can indicate an older receiver. Upgrade both packages. For plain text, check Connected mode, the exact server name `eda-bridge-runtime` and normal paste.
 
 ## Companion Ecosystem (`v0.6.0a6`)
 

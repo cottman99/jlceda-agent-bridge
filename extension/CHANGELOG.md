@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.6.3
+
+- Pair once with the local Codex endpoint and read the current port and token on each copy.
+- Test settings before saving. Require a matching ID, URI and clipboard confirmation in Connected mode.
+
+## 0.6.2
+
+- Activate the extension when Pro injects the SDK as a lexical binding.
+
 ## 0.6.1
 
 - Reject missing library selections without copying the background canvas.

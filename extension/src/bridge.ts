@@ -1,4 +1,4 @@
-import { formatError, isExternalPermissionError, safeAsync, safeCall } from './env';
+import { formatError, isExternalPermissionError, safeAsync } from './env';
 import type {
   BridgeSettings,
   DeliveryResult,
@@ -51,17 +51,15 @@ export async function saveBridgeSettings(
       .trim()
       .replace(/\/+$/, ''),
     runtimeToken: (patch.runtimeToken ?? current.runtimeToken ?? '').trim(),
+    runtimeStateFile: (patch.runtimeStateFile ?? current.runtimeStateFile ?? '').trim(),
   };
 
-  try {
-    const existing = safeCall(() => host.sys_Storage?.getExtensionAllUserConfigs?.() ?? {}, {});
-    await host.sys_Storage?.setExtensionAllUserConfigs?.({
-      ...existing,
-      [STORAGE_KEY_SETTINGS]: next,
-    });
-  } catch {
-    // Ignore storage failures in test/headless contexts.
-  }
+  const existing = host.sys_Storage?.getExtensionAllUserConfigs?.() ?? {};
+  const ok = await host.sys_Storage?.setExtensionAllUserConfigs?.({
+    ...existing,
+    [STORAGE_KEY_SETTINGS]: next,
+  });
+  if (!ok) throw new Error('嘉立创未保存设置，请检查扩展权限后重试');
 
   return next;
 }
@@ -76,7 +74,8 @@ export async function discoverRuntimeConfig(
   host: EdaHost,
   settings: BridgeSettings,
 ): Promise<DiscoveredRuntime | undefined> {
-  if (settings.runtimeUrl && settings.runtimeToken) {
+  const file = settings.runtimeStateFile?.trim();
+  if (!file && settings.runtimeUrl && settings.runtimeToken) {
     return {
       url: settings.runtimeUrl.replace(/\/+$/, ''),
       token: settings.runtimeToken,
@@ -85,7 +84,7 @@ export async function discoverRuntimeConfig(
   }
 
   // Only attempt filesystem auto-discovery when explicitly enabled (requires External Interaction Permission).
-  if (!settings.autoDiscoverRuntime || !host.sys_FileSystem?.readFileFromFileSystem) {
+  if ((!file && !settings.autoDiscoverRuntime) || !host.sys_FileSystem?.readFileFromFileSystem) {
     return undefined;
   }
 
@@ -125,7 +124,11 @@ export async function discoverRuntimeConfig(
   pushUnique('~/.eda-bridge-runtime/vnext-server.json');
   pushUnique('.eda-bridge-runtime/vnext-server.json');
 
-  for (const uri of candidatePaths) {
+  // A user-specified pairing file must never silently select another running server.
+  if (file && !/^(?:[a-z]:[\\/]|\/(?!\/)).+[/\\](?:jlceda-codex|vnext-server)\.json$/i.test(file)) {
+    return undefined;
+  }
+  for (const uri of file ? [file] : candidatePaths) {
     try {
       const file = await host.sys_FileSystem.readFileFromFileSystem(uri);
       if (!file || typeof file.text !== 'function') continue;
@@ -137,7 +140,8 @@ export async function discoverRuntimeConfig(
         parsed.base_url ??
         (parsed.port ? `http://127.0.0.1:${String(parsed.port)}` : undefined);
       const tokenRaw = parsed.token ?? parsed.bearer_token ?? parsed.auth_token;
-      if (typeof urlRaw === 'string' && typeof tokenRaw === 'string' && urlRaw && tokenRaw) {
+      if (typeof urlRaw === 'string' && typeof tokenRaw === 'string' && tokenRaw.trim()
+          && /^http:\/\/127\.0\.0\.1:\d{1,5}\/?$/.test(urlRaw)) {
         return {
           url: urlRaw.replace(/\/+$/, ''),
           token: tokenRaw.trim(),
@@ -203,14 +207,14 @@ export async function testRuntimeConnection(
   if (!runtime) {
     return {
       reachable: false,
-      note: '未配置 Runtime Token（当前处于零权限 Standalone 模式）',
+      note: '未找到本地 Runtime。请检查配对文件路径、外部交互权限并打开 Codex',
     };
   }
   if (!host.sys_ClientUrl?.request) {
     return { reachable: false, note: 'sys_ClientUrl 不可用' };
   }
   try {
-    const resp = await host.sys_ClientUrl.request(`${runtime.url}/v1/health`, 'GET', undefined, {
+    const resp = await host.sys_ClientUrl.request(`${runtime.url}/v1/contexts?limit=1`, 'GET', undefined, {
       headers: {
         Authorization: `Bearer ${runtime.token}`,
       },
@@ -300,7 +304,6 @@ export async function deliverContext(
       );
 
       if (resp && resp.ok) {
-        deliveredToRuntime = true;
         let respData: Record<string, unknown> = {};
         try {
           if (typeof resp.json === 'function') {
@@ -309,29 +312,35 @@ export async function deliverContext(
             respData = JSON.parse(await resp.text()) as Record<string, unknown>;
           }
         } catch {
-          // Response body may be empty or non-JSON; still treat HTTP 2xx as delivered.
+          throw new Error('Runtime 响应不是 JSON');
         }
-        clipboardCopied = Boolean(respData.clipboard_copied ?? true);
+        if (respData.id !== bundle.contextRef.id || respData.uri !== bundle.contextRef.uri) {
+          throw new Error('Runtime 未确认当前选区 ID');
+        }
+        deliveredToRuntime = true;
+        clipboardCopied = respData.clipboard_copied === true;
         copyLink =
           typeof respData.copy_link === 'string' && respData.copy_link
             ? respData.copy_link
             : bundle.contextRef.markdown;
         deliveryNote = clipboardCopied
           ? `已写入原生双格式剪贴板 (${bundle.contextRef.uri})`
-          : `已推送至 EDA Bridge Runtime，但系统剪贴板写入失败，已打开 HUD 兜底复制 (${bundle.contextRef.uri})`;
+          : 'Runtime 已保存选区，但未确认剪贴板写入。请重新复制。';
         backupWritten = await writeAtomicBackupIfConfigured(host, settings, bundle);
       } else {
-        deliveryNote = `Runtime 返回 HTTP ${resp?.status ?? 'error'}，已自动降级为独立模式`;
+        deliveryNote = resp?.status === 400
+          ? 'Runtime 返回 HTTP 400，请检查选区并将 Runtime 升级至 0.6.0a6.post1 或更高版本'
+          : `Runtime 返回 HTTP ${resp?.status ?? 'error'}`;
       }
     } catch (err) {
       if (isExternalPermissionError(err)) {
-        deliveryNote = '未开启外部交互权限，已自动切换为零权限独立胶囊模式';
+        deliveryNote = '请在扩展管理器开启外部交互权限';
       } else {
-        deliveryNote = `Runtime 连接失败 (${formatError(err)})，已降级为独立模式`;
+        deliveryNote = `Runtime 连接失败 (${formatError(err)})，请检查配对文件和服务状态`;
       }
     }
   } else if (settings.outputMode === 'connected') {
-    deliveryNote = '未找到 Runtime Token，已降级为零权限独立模式';
+    deliveryNote = '未找到配对文件或令牌，请检查外部交互权限并打开 Codex';
   } else {
     deliveryNote = `Standalone 零权限模式 · ${bundle.estimatedTokens} tokens`;
   }
@@ -348,7 +357,7 @@ export async function deliverContext(
     runtimeReachable: deliveredToRuntime,
     clipboardCopied,
     copyLink,
-    autoCopy: !clipboardCopied,
+    autoCopy: !clipboardCopied && settings.outputMode !== 'connected',
   };
 
   let hudOpened = false;

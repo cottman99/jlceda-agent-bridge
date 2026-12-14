@@ -37,6 +37,12 @@ def build_parser() -> argparse.ArgumentParser:
 
     sub = parser.add_subparsers(dest="command", required=True)
 
+    codex = sub.add_parser("codex", help="Serve Codex MCP and the JLCEDA copy endpoint.")
+    codex.add_argument("--show-path", action="store_true", help="Print the pairing file path.")
+    codex.add_argument(
+        "--sidecar", action="store_true", help="Run only the copy endpoint for existing MCP users."
+    )
+
     # doctor
     doc_cmd = sub.add_parser("doctor", help="Inspect JLCEDA Pro installs, sessions, and extension.")
     doc_cmd.add_argument("--no-probe", action="store_true", help="Skip spawning lceda-pro doctor.")
@@ -122,6 +128,16 @@ def main(argv: Sequence[str] | None = None) -> int:
     parser = build_parser()
     args = parser.parse_args(list(argv) if argv is not None else None)
     pretty = bool(args.pretty)
+
+    if args.command == "codex":
+        from .codex import serve as serve_codex
+        from .codex import state_file
+
+        if args.show_path:
+            print(state_file())
+        else:
+            serve_codex(sidecar=args.sidecar)
+        return 0
 
     if args.command == "doctor":
         _emit(run_doctor(probe_cli=not args.no_probe), pretty=pretty)
