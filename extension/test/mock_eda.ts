@@ -137,6 +137,7 @@ export function createMockEda(opts: MockEdaOptions = {}): {
           ok: true,
           status: 200,
           json: async () => ({
+            ...(data ? JSON.parse(data) : {}),
             ok: true,
             clipboard_copied: true,
             copy_link: '[JLCEDA Mock](eda://c/abc123)',

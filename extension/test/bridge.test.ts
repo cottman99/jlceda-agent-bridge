@@ -1,3 +1,5 @@
+import { buildSync } from 'esbuild';
+import { runInNewContext } from 'node:vm';
 import { afterEach, describe, expect, it } from 'vitest';
 import {
   BUS_TOPIC_PAYLOAD,
@@ -17,6 +19,20 @@ import {
 import type { ExtractedContext } from '../src/types';
 import { DEFAULT_BRIDGE_SETTINGS } from '../src/types';
 import { createMockEda } from './mock_eda';
+
+it('activates when Pro injects eda as a lexical binding only', () => {
+  const { eda, calls } = createMockEda({ mode: 'v4.1' });
+  const bundle = buildSync({
+    entryPoints: ['src/index.ts'],
+    format: 'iife',
+    globalName: 'extension',
+    bundle: true,
+    write: false,
+  }).outputFiles[0].text;
+  const code = 'const eda = injected;\n' + bundle + '\nextension.activate();';
+  runInNewContext(code, { injected: eda, setTimeout, clearTimeout });
+  expect(calls.externalApis.has('jlcedaCopyForAi.captureCurrent')).toBe(true);
+});
 
 afterEach(() => {
   setEdaOverrideForTesting(null);
@@ -75,6 +91,39 @@ function sampleBundle() {
 }
 
 describe('Bridge delivery (Connected vs Standalone) & External API', () => {
+  it('reads fresh loopback credentials on each copy and never switches servers on pairing failure', async () => {
+    const { eda } = createMockEda({ mode: 'v4.1', externalPermissionEnabled: true });
+    const runtimeStateFile = '/home/demo/.eda-bridge-runtime/jlceda-codex.json';
+    const settings = { ...DEFAULT_BRIDGE_SETTINGS, runtimeStateFile, runtimeToken: 'old' };
+    let url = 'http://127.0.0.1:44123';
+    let token = 'first';
+    eda.sys_FileSystem = {
+      readFileFromFileSystem: async (path: string) =>
+        path === runtimeStateFile ? { text: async () => JSON.stringify({ url, token }) } : undefined,
+    } as any;
+    expect(await discoverRuntimeConfig(eda, settings)).toMatchObject({ url, token });
+    url = 'http://127.0.0.1:55123';
+    token = 'second';
+    expect(await discoverRuntimeConfig(eda, settings)).toMatchObject({ url, token });
+    url = 'https://example.org';
+    expect(await discoverRuntimeConfig(eda, settings)).toBeUndefined();
+  });
+
+  it.each([{}, { clipboard_copied: false }, { id: 'wrong', clipboard_copied: true }])(
+    'does not silently copy text without confirmation of the current selection %o', async (reply) => {
+      const { eda } = createMockEda({ mode: 'v4.1', externalPermissionEnabled: true });
+      const bundle = sampleBundle();
+      eda.sys_ClientUrl = {
+        request: async () => ({ ok: true, json: async () => ({ ...bundle.contextRef, ...reply }) }),
+      } as any;
+      const { hudPayload } = await deliverContext(eda, bundle, {
+        ...DEFAULT_BRIDGE_SETTINGS, outputMode: 'connected', runtimeToken: 'test',
+      });
+      expect(hudPayload.clipboardCopied).toBe(false);
+      expect(hudPayload.autoCopy).toBe(false);
+    },
+  );
+
   it('dispatches in Connected Mode to POST /v1/contexts with Bearer token, full schema, and copy_to_clipboard: true', async () => {
     const { eda, calls } = createMockEda({ mode: 'v4.1', externalPermissionEnabled: true });
     const settings = await saveBridgeSettings(eda, {
@@ -192,7 +241,7 @@ describe('Bridge delivery (Connected vs Standalone) & External API', () => {
     expect(calls.externalApis.has('jlcedaCopyForAi.status')).toBe(true);
 
     const status = calls.externalApis.get('jlcedaCopyForAi.status')!();
-    expect(status.version).toBe('0.6.1');
+    expect(status.version).toBe('0.6.3');
     expect(status.edaVersion).toBe('4.1.126');
 
     const highlightRes = await calls.externalApis.get('jlcedaCopyForAi.highlight')!({

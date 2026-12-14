@@ -11,13 +11,13 @@
   <a href="LICENSE">MIT License</a>
 </p>
 
-**JLCEDA Agent Bridge (`v0.6.0a6`)** 是 **[EDA Bridge Runtime](https://github.com/cottman99/eda-bridge-runtime)** Protocol v2 生态的第 4 个官方伴生桥接器——与 **Cadence Virtuoso（芯片）**、**Keysight ADS（射频电路）**、**Ansys HFSS（3D 电磁）** 一起，补齐从芯片到量产 PCB 的完整人机协同闭环。
+**JLCEDA Agent Bridge (`v0.6.0a6.post1`)** 是 **[EDA Bridge Runtime](https://github.com/cottman99/eda-bridge-runtime)** Protocol v2 生态的第 4 个官方伴生桥接器——与 **Cadence Virtuoso（芯片）**、**Keysight ADS（射频电路）**、**Ansys HFSS（3D 电磁）** 一起，补齐从芯片到量产 PCB 的完整人机协同闭环。
 
 仓库包含两部分：
 
 1. **双模嘉立创 EDA 专业版扩展包（`extension/` → `.eext`）** — 基于最新 **`@jlceda/pro-api-types@^0.4.33`**
    - **独立零依赖模式（默认，0 外部交互权限，开箱即用）**：在原理图、PCB、符号/封装编辑器或底部立创器件库中选中目标 → 按 **`Ctrl+Shift+C`** 或点击无遮罩悬浮 **Copy for AI Mini-HUD** → 立刻复制 `< 350 tokens` 紧凑工程语义块，贴入 DeepSeek / ChatGPT / Claude / Codex / 豆包秒懂。
-   - **高阶连接模式（接入 `eda-bridge-runtime`）**：一键将 `eda.context-ref/v1` 推送至本机 `eda-bridge-runtime`（`POST /v1/contexts` + `copy_to_clipboard: true`），由 Runtime 直接写入双格式剪贴板（**Codex Desktop / VS Code 原生可点击卡片 + DeepSeek Harness 蓝色胶囊 + 11 款客户端实时 MCP Resources**）。
+   - **连接模式**由本机 Runtime 写入资源引用和 Markdown 链接。首次使用请按[快速上手](#快速上手)配对。
    - **现网 V4.1.126+ 立即可用 + EDA v5 46 个原生右键按需解锁**：在当前正式版 **V4.1.126** 上通过快捷键、悬浮 HUD、顶部菜单与可选底部库右键即刻工作；在扩展设置开启自动注册右键后，升级到 **EDA v5** 可按需向 **24 个原理图右键菜单 + 15 个 PCB 右键菜单 + 7 个底部库右键菜单** 注入 `Copy for AI`。
    - **AI → 画布反向标注（`SYS_ExternalApi`）**：注册 `jlcedaCopyForAi.highlight` / `locate` / `clearMarkers`，支持 AI 分析完问题后通过 `generateIndicatorMarkers` 与 `doCrossProbeSelect` 直接在画布上圈出问题引脚或违规坐标。
 
@@ -33,24 +33,34 @@
 
 ## 快速上手
 
-### 1. 安装 Python Bridge 并接入 `eda-bridge-runtime`
+**Windows · 嘉立创 EDA 专业版 4.1.126 · Codex Desktop**
 
-```bash
-pip install -e .
-jlceda-agent --pretty doctor
-eda-runtime connect --local
+日常使用只需在画布上选中器件，点顶部 **Copy for AI → Copy for AI (当前选区)**，再到 Codex Desktop 输入框按 **Ctrl+V**。首次安装请完成下面的配对。单独导入扩展默认仅复制文本。
+
+### 1. 安装配套文件
+
+准备 Python 3.10 或更新版本、嘉立创专业版桌面客户端及其 CLI、Codex Desktop。用同一 Windows 账户运行。先打开一个嘉立创工程，只保留一个编辑器窗口。下载 [Windows 配套包](https://github.com/cottman99/jlceda-agent-bridge/releases/download/v0.6.0a6.post1/jlceda-codex-windows-0.6.0a6.post1.zip) 并解压。在解压目录打开 PowerShell，执行以下命令。安装命令会启用扩展、顶部菜单和外部交互权限，供扩展读取本机配对文件并向本机服务发送选区。
+
+```powershell
+$dir = Join-Path $HOME ".jlceda-codex"
+py -3 -m venv $dir
+$agent = Join-Path $dir "Scripts\jlceda-agent.exe"
+& "$dir\Scripts\python.exe" -m pip install --no-index --find-links . "jlceda-agent-bridge==0.6.0a6.post1"
+& $agent extension install --eext .\jlceda-copy-for-ai-0.6.3.eext
+& $agent codex --show-path
 ```
 
-### 2. 编译并安装 `.eext` 扩展（支持 `V4.1.126+`）
+记下最后一行输出的**文件路径**。首次启动服务后才会生成文件。文件内含访问令牌，请勿分享。
 
-```bash
-cd extension
-npm install
-npm test
-npm run build
-```
+### 2. 连接 Codex，二选一
 
-生成的扩展包位于 `extension/build/jlceda-copy-for-ai-0.6.1.eext`：
-1. 打开 **嘉立创 EDA 专业版（推荐最新正式版 `V4.1.126+`）** → **高级 → 扩展管理器 → 导入本地扩展**，选择生成的 `.eext` 文件。
-2. **独立模式零配置可用**：选中器件/走线/库行后按 **`Ctrl+Shift+C`** 或打开顶部菜单的 **Copy for AI 悬浮胶囊**。
-3. **开启连接模式（`eda://c/<id>` 卡片）与原生右键菜单**：在扩展管理器中开启本扩展的 **「外部交互」** 权限，在悬浮胶囊的设置中填入 `eda-runtime serve` 地址与 Token 即可。
+- **首次使用 EDA Bridge**。在上面的 PowerShell 中运行 `codex mcp add eda-bridge-runtime -- "$agent" codex`。完全退出并重新启动 Codex Desktop，打开本地对话。服务随 Codex 启动。如果没有 codex 命令，在 Codex 的 MCP 设置中添加同名 STDIO 服务，命令填 `$agent` 输出的完整路径，参数填 `codex`。
+- **已启用同名 MCP 或插件**。保留原配置，在上面的窗口执行 `& $agent codex --sidecar`，使用期间保持运行。下次使用时运行 `& "$HOME\.jlceda-codex\Scripts\jlceda-agent.exe" codex --sidecar`。两端使用同一个 Runtime 目录。若曾自定义 `EDA_RUNTIME_HOME`，请保持一致。
+
+### 3. 配对一次，验证同一张卡片
+
+1. 嘉立创顶部 **Copy for AI → 设置 / 连接 EDA Bridge Runtime**，输出模式选 **Connected 胶囊模式**。在 **Codex 配对文件** 中填入第 1 步输出的绝对路径。点击 **测试连接**，成功后点 **保存设置** 并关闭面板。
+2. 在 PCB 上选中一个器件，点 **Copy for AI → Copy for AI (当前选区)**。看到“已复制”并核对位号。到 Codex Desktop 的本地对话按 **Ctrl+V**，确认出现带位号的资源胶囊。
+3. 随胶囊发送“只读这张卡片，列出器件位号、对象 ID 和坐标，缺失项标为未知”。核对返回值与刚才的选区。只看到链接或文本，或 AI 无法读取该资源，都表示验证尚未通过。
+
+**排查**　出现“未复制卡片”时请勿粘贴旧内容。先检查服务、扩展外部交互权限及配对路径。HTTP 400 常见于旧服务，请同时升级接收端和扩展。只有文本时检查 Connected 模式、MCP 名称 `eda-bridge-runtime` 和本地对话，使用普通粘贴。不要用只粘贴文本的快捷键。

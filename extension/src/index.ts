@@ -42,7 +42,7 @@ import type {
   SelectionBadgeInfo,
 } from './types';
 
-export const EXTENSION_VERSION = '0.6.1';
+export const EXTENSION_VERSION = '0.6.3';
 
 const SYMBOL_DOC_TYPES = new Set<number>([2, 7, 17, 18, 19, 20, 21, 22, 25, 32]);
 const SCH_DOC_TYPES = new Set<number>([1, 8, 9]);
@@ -413,7 +413,7 @@ function ensureHudCommandSubscription(host: EdaHost): void {
   }
   try {
     host.sys_MessageBus.subscribe(BUS_TOPIC_COMMAND, (msg: HudCommandMessage) => {
-      void handleHudCommand(host, msg);
+      void handleHudCommand(host, msg).catch((err) => showToast(host, formatError(err), 'error', 5));
     });
     runtimeState.busSubscribed = true;
   } catch {
@@ -464,7 +464,7 @@ async function handleHudCommand(host: EdaHost, msg: HudCommandMessage): Promise<
       break;
     }
     case 'test_runtime': {
-      const settings = loadBridgeSettings(host);
+      const settings = { ...loadBridgeSettings(host), ...msg.settings };
       const res = await testRuntimeConnection(host, settings);
       showToast(host, res.note, res.reachable ? 'success' : 'warn', 4);
       publishHudState(host);
@@ -498,14 +498,16 @@ export async function runCopyWorkflow(
   } else if (result.mode === 'connected') {
     showToast(
       host,
-      `已推送 ${result.contextRef.label}，但剪贴板写入失败，请在 HUD 中复制`,
+      `未复制卡片。${result.note}`,
       'warn',
       4,
     );
+  } else if (settings.outputMode === 'connected') {
+    showToast(host, `未复制卡片。${result.note}`, 'error', 6);
   } else {
     showToast(
       host,
-      `已捕获 ${result.contextRef.label}（${bundle.estimatedTokens} tokens · HUD 已就绪）`,
+      `独立模式 · 仅文本。${result.contextRef.label}（${bundle.estimatedTokens} tokens）`,
       'info',
       3,
     );

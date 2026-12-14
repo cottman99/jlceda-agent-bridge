@@ -104,6 +104,7 @@ export interface BridgeSettings {
   outputMode: 'auto' | 'standalone' | 'connected';
   runtimeUrl: string;
   runtimeToken: string;
+  runtimeStateFile?: string;
   autoDiscoverRuntime: boolean;
   autoRegisterRightClickMenus: boolean;
   enableV4BottomLibraryMenu: boolean;
@@ -115,6 +116,7 @@ export const DEFAULT_BRIDGE_SETTINGS: BridgeSettings = {
   outputMode: 'auto',
   runtimeUrl: 'http://127.0.0.1:18765',
   runtimeToken: '',
+  runtimeStateFile: '',
   autoDiscoverRuntime: false,
   autoRegisterRightClickMenus: false,
   enableV4BottomLibraryMenu: false,

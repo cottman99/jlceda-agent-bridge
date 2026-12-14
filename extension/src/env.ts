@@ -11,7 +11,10 @@ export function getEda(): EdaHost {
   if (edaTestOverride) {
     return edaTestOverride;
   }
-  const candidate = (globalThis as Record<string, unknown>).eda as EdaHost | undefined;
+  // Pro 4.1 can inject a lexical SDK binding without adding globalThis.eda.
+  const candidate = typeof eda !== 'undefined'
+    ? eda
+    : (globalThis as Record<string, unknown>).eda as EdaHost | undefined;
   if (!candidate) {
     throw new Error('JLCEDA Pro runtime global `eda` is not available in this context.');
   }

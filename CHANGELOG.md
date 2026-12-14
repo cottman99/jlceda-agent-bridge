@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.6.0a6.post1 - 2026-12-14
+
+- Install the 0.6.3 extension with the matching Runtime. Pro 4.1.126 now finds the injected SDK and can send chunked PCB selections.
+- Run `jlceda-agent codex` as the MCP server for a local pairing file that survives port and token changes. Existing MCP users can run only the clipboard endpoint with `--sidecar`.
+- Connected mode reports an unconfirmed copy instead of falling back to plain text.
+
 ## 0.6.0a6 - 2026-12-12
 
 - Align the source installation with the shared runtime. The attached 0.6.1 extension is unchanged and requires an explicit library selection.
