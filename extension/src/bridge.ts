@@ -329,7 +329,7 @@ export async function deliverContext(
         backupWritten = await writeAtomicBackupIfConfigured(host, settings, bundle);
       } else {
         deliveryNote = resp?.status === 400
-          ? 'Runtime 返回 HTTP 400，请检查选区并将 Runtime 升级至 0.6.0a6.post1 或更高版本'
+          ? 'Runtime 返回 HTTP 400，请检查选区并将 Runtime 升级至 0.6.0a7 或更高版本'
           : `Runtime 返回 HTTP ${resp?.status ?? 'error'}`;
       }
     } catch (err) {
