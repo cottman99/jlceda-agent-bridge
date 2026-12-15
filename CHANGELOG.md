@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.6.0a7 - 2026-12-15
+
+- Install the Windows bundle with extension 0.6.5 and Runtime 0.6.0a7. Check the selected PCB object in Codex using the paired receiver.
+
 ## 0.6.0a6.post3 - 2026-12-14
 
 - Match PCB positions to the editor's properties pane, including a shifted canvas origin. The extension labels the position frame and keeps the selection bounds in native data coordinates.

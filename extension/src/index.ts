@@ -42,7 +42,7 @@ import type {
   SelectionBadgeInfo,
 } from './types';
 
-export const EXTENSION_VERSION = '0.6.4';
+export const EXTENSION_VERSION = '0.6.5';
 
 const SYMBOL_DOC_TYPES = new Set<number>([2, 7, 17, 18, 19, 20, 21, 22, 25, 32]);
 const SCH_DOC_TYPES = new Set<number>([1, 8, 9]);
