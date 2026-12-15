@@ -61,10 +61,11 @@ def _pick_or_open_session(
         if str(s.get("status") or "").strip().lower() not in _CLOSED_STATUSES and s.get("sessionId")
     ]
     if active:
-        # Prefer an active user-opened visible window so it hot-reloads immediately.
+        # The welcome window is visible and user-owned even after a project opens.
         active.sort(
             key=lambda s: (
                 0 if not s.get("headless") else 1,
+                0 if s.get("path") else 1,
                 0 if str(s.get("origin") or "") == "user" else 1,
             )
         )
@@ -195,20 +196,36 @@ def install_extension(
         val = inv.get("value") if isinstance(inv, Mapping) else {}
         if not isinstance(val, Mapping):
             val = {"ok": False, "raw": inv}
+        installed = val.get("entry") or {}
+        ok = bool(val.get("ok") and installed.get("version") == ext_version)
+        error = val.get("error")
+        loaded = False
+        if ok and hot_reloaded and enable:
+            state = extension_status(uuid=ext_uuid, session_id=sid, client=cli)
+            loaded = bool(state.get("installed") and state.get("script_loaded"))
+            if not loaded:
+                ok = False
+                error = (
+                    "Extension installed but not loaded. Reopen the project "
+                    "and check extension status."
+                )
+        if not ok and not error:
+            error = "The installed extension version does not match the package."
         return {
-            "ok": bool(val.get("ok")),
+            "ok": ok,
             "eext_path": str(resolved_eext),
             "uuid": ext_uuid,
             "name": ext_name,
             "version": ext_version,
             "session_id": sid,
             "opened_temp_session": opened_temp,
-            "hot_reloaded": hot_reloaded,
+            "hot_reloaded": loaded,
+            "script_loaded": loaded,
             "existed": bool(val.get("existed")),
             "user": val.get("user"),
             "installed_count": val.get("installed_count"),
             "entry": val.get("entry"),
-            **({"error": val.get("error")} if val.get("error") else {}),
+            **({"error": error} if error else {}),
         }
     finally:
         if opened_temp:
