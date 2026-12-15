@@ -594,6 +594,25 @@ def test_extension_manager_install_hot_reload_and_headless(tmp_path: Path) -> No
     assert res_gui["hot_reloaded"] is True
     assert not any(c[0] == "open" for c in gui_client.calls)
 
+    with_welcome = _ExtClient(
+        [
+            {"sessionId": "welcome", "status": "alive", "origin": "user", "path": None},
+            {"sessionId": "board", "status": "alive", "origin": "cli", "path": "Board.eprj2"},
+        ]
+    )
+    active = install_extension(eext, client=with_welcome)
+    assert active["session_id"] == "board" and active["script_loaded"]
+
+    class Unloaded(_ExtClient):
+        def invoke(self, *args, **kwargs):
+            result = super().invoke(*args, **kwargs)
+            result["value"]["script_loaded"] = False
+            return result
+
+    refused = install_extension(eext, session_id="board", client=Unloaded([]))
+    assert not refused["ok"] and not refused["hot_reloaded"]
+    assert "not loaded" in refused["error"]
+
     # Case 2: No active session -> opens headless session, installs, and destroys it cleanly
     headless_client = _ExtClient([{"sessionId": "old-1", "status": "closed", "headless": True}])
     res_hl = install_extension(eext, client=headless_client)  # type: ignore[arg-type]

@@ -11,7 +11,7 @@
   <a href="LICENSE">MIT License</a>
 </p>
 
-**JLCEDA Agent Bridge (`v0.6.0a7`)** 是 **[EDA Bridge Runtime](https://github.com/cottman99/eda-bridge-runtime)** Protocol v2 生态的第 4 个官方伴生桥接器——与 **Cadence Virtuoso（芯片）**、**Keysight ADS（射频电路）**、**Ansys HFSS（3D 电磁）** 一起，补齐从芯片到量产 PCB 的完整人机协同闭环。
+**JLCEDA Agent Bridge (`v0.6.0a7.post1`)** 是 **[EDA Bridge Runtime](https://github.com/cottman99/eda-bridge-runtime)** Protocol v2 生态的第 4 个官方伴生桥接器——与 **Cadence Virtuoso（芯片）**、**Keysight ADS（射频电路）**、**Ansys HFSS（3D 电磁）** 一起，补齐从芯片到量产 PCB 的完整人机协同闭环。
 
 仓库包含两部分：
 
@@ -39,16 +39,18 @@
 
 ### 1. 安装配套文件
 
-准备 Python 3.10 或更新版本、嘉立创专业版桌面客户端及其 CLI、Codex Desktop。用同一 Windows 账户运行，保持两端的临时目录一致。先打开一个嘉立创工程，只保留一个编辑器窗口。下载 [Windows 配套包](https://github.com/cottman99/jlceda-agent-bridge/releases/download/v0.6.0a7/jlceda-codex-windows-0.6.0a7.zip) 并解压。在解压目录打开 PowerShell，执行以下命令。安装命令会启用扩展、顶部菜单和外部交互权限，供扩展读取本机配对文件并向本机服务发送选区。
+准备 Python 3.10 或更新版本、嘉立创专业版桌面客户端及其 CLI、Codex Desktop。用同一 Windows 账户运行，保持两端的临时目录一致。先打开一个嘉立创工程，只保留一个编辑器窗口。下载 [Windows 配套包](https://github.com/cottman99/jlceda-agent-bridge/releases/download/v0.6.0a7.post1/jlceda-codex-windows-0.6.0a7.post1.zip) 并解压。在解压目录打开 PowerShell，执行以下命令。安装命令会启用扩展、顶部菜单和外部交互权限，供扩展读取本机配对文件并向本机服务发送选区。
 
 ```powershell
 $dir = Join-Path $HOME ".jlceda-codex"
 py -3 -m venv $dir
 $agent = Join-Path $dir "Scripts\jlceda-agent.exe"
-& "$dir\Scripts\python.exe" -m pip install --no-index --find-links . "jlceda-agent-bridge==0.6.0a7"
+& "$dir\Scripts\python.exe" -m pip install --no-index --find-links . "jlceda-agent-bridge==0.6.0a7.post1"
 & $agent extension install --eext .\jlceda-copy-for-ai-0.6.5.eext
 & $agent codex --show-path
 ```
+
+检查安装输出中的 `ok` 和 `script_loaded`，两项均应为 `true`。若脚本尚未加载，重新打开工程，运行 `& $agent extension status`。看到顶部 **Copy for AI** 菜单后再配对。
 
 记下最后一行输出的**文件路径**。首次启动服务后才会生成文件。文件内含访问令牌，请勿分享。
 

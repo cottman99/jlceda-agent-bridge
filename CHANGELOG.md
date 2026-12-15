@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.6.0a7.post1 - 2026-12-15
+
+- Prefer a visible project over a blank welcome window. The installer checks the installed version and verifies that the script loaded in the selected project before reporting a successful hot reload.
+
 ## 0.6.0a7 - 2026-12-15
 
 - Install the Windows bundle with extension 0.6.5 and Runtime 0.6.0a7. Check the selected PCB object in Codex using the paired receiver.
