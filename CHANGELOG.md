@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.6.0a8 - 2026-12-17
+
+- Pair JLCEDA Pro with Codex Desktop using the Windows bundle. It includes Runtime 0.6.0a8 and extension 0.6.5. Importing the extension alone still copies text.
+
 ## 0.6.0a7.post2 - 2026-12-17
 
 - The Windows bundle now installs Runtime 0.6.0a7.post1 alongside the 0.6.5 extension. Pair once in Connected mode, then use Ctrl+Shift+C to copy a selection. Standalone mode copies text.

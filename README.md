@@ -11,7 +11,7 @@
   <a href="LICENSE">MIT License</a>
 </p>
 
-**JLCEDA Agent Bridge (`v0.6.0a7.post2`)** is the 4th companion vendor bridge in the **[EDA Bridge Runtime](https://github.com/cottman99/eda-bridge-runtime)** Protocol v2 ecosystem—completing the silicon-to-board stack alongside **Cadence Virtuoso**, **Keysight ADS**, and **Ansys HFSS**.
+**JLCEDA Agent Bridge (`v0.6.0a8`)** is the 4th companion vendor bridge in the **[EDA Bridge Runtime](https://github.com/cottman99/eda-bridge-runtime)** Protocol v2 ecosystem—completing the silicon-to-board stack alongside **Cadence Virtuoso**, **Keysight ADS**, and **Ansys HFSS**.
 
 It ships two tightly integrated pieces in one repository:
 
@@ -53,13 +53,13 @@ The [60-second demo](https://github.com/cottman99/eda-bridge-runtime#readme) sho
 
 ### 1. Install the matching packages
 
-Use Python 3.10+, JLCEDA Pro Desktop with its CLI and Codex Desktop under one Windows account with the same temporary directory. Keep one JLCEDA project window open. Unzip the [Windows bundle](https://github.com/cottman99/jlceda-agent-bridge/releases/download/v0.6.0a7.post2/jlceda-codex-windows-0.6.0a7.post2.zip) and run these commands in PowerShell from the extracted directory. The installer enables the extension, header menu and external interactions to read the local pairing file and send selections to the loopback service.
+Use Python 3.10+, JLCEDA Pro Desktop with its CLI and Codex Desktop under one Windows account with the same temporary directory. Keep one JLCEDA project window open. Unzip the [Windows bundle](https://github.com/cottman99/jlceda-agent-bridge/releases/download/v0.6.0a8/jlceda-codex-windows-0.6.0a8.zip) and run these commands in PowerShell from the extracted directory. The installer enables the extension, header menu and external interactions to read the local pairing file and send selections to the loopback service.
 
 ```powershell
 $dir = Join-Path $HOME ".jlceda-codex"
 py -3 -m venv $dir
 $agent = Join-Path $dir "Scripts\jlceda-agent.exe"
-& "$dir\Scripts\python.exe" -m pip install --no-index --find-links . "jlceda-agent-bridge==0.6.0a7.post2" "eda-bridge-runtime==0.6.0a7.post1"
+& "$dir\Scripts\python.exe" -m pip install --no-index --find-links . "jlceda-agent-bridge==0.6.0a8" "eda-bridge-runtime==0.6.0a8"
 & $agent extension install --eext .\jlceda-copy-for-ai-0.6.5.eext
 & $agent codex --show-path
 ```
