@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.6.0a7.post2 - 2026-12-17
+
+- The Windows bundle now installs Runtime 0.6.0a7.post1 alongside the 0.6.5 extension. Pair once in Connected mode, then use Ctrl+Shift+C to copy a selection. Standalone mode copies text.
+
 ## 0.6.0a7.post1 - 2026-12-15
 
 - Prefer a visible project over a blank welcome window. The installer checks the installed version and verifies that the script loaded in the selected project before reporting a successful hot reload.

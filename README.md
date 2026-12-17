@@ -11,7 +11,7 @@
   <a href="LICENSE">MIT License</a>
 </p>
 
-**JLCEDA Agent Bridge (`v0.6.0a7.post1`)** is the 4th companion vendor bridge in the **[EDA Bridge Runtime](https://github.com/cottman99/eda-bridge-runtime)** Protocol v2 ecosystem—completing the silicon-to-board stack alongside **Cadence Virtuoso**, **Keysight ADS**, and **Ansys HFSS**.
+**JLCEDA Agent Bridge (`v0.6.0a7.post2`)** is the 4th companion vendor bridge in the **[EDA Bridge Runtime](https://github.com/cottman99/eda-bridge-runtime)** Protocol v2 ecosystem—completing the silicon-to-board stack alongside **Cadence Virtuoso**, **Keysight ADS**, and **Ansys HFSS**.
 
 It ships two tightly integrated pieces in one repository:
 
@@ -47,17 +47,19 @@ It ships two tightly integrated pieces in one repository:
 
 **Windows · JLCEDA Pro 4.1.126 · Codex Desktop**
 
-Select a PCB component, choose **Copy for AI → Copy for AI (当前选区)** and press **Ctrl+V** in a local Codex Desktop chat. Pair once before first use. Importing the extension alone defaults to plain text.
+Select a PCB component, press **Ctrl+Shift+C** or choose **Copy for AI → Copy for AI (当前选区)** and press **Ctrl+V** in a local Codex Desktop chat. Pair once before first use. Importing the extension alone defaults to plain text.
+
+The [60-second demo](https://github.com/cottman99/eda-bridge-runtime#readme) shows a paired session. The Agent checks the FSMC bus names using the U1 selection alone. Other clients may display a link instead of a card.
 
 ### 1. Install the matching packages
 
-Use Python 3.10+, JLCEDA Pro Desktop with its CLI and Codex Desktop under one Windows account with the same temporary directory. Keep one JLCEDA project window open. Unzip the [Windows bundle](https://github.com/cottman99/jlceda-agent-bridge/releases/download/v0.6.0a7.post1/jlceda-codex-windows-0.6.0a7.post1.zip) and run these commands in PowerShell from the extracted directory. The installer enables the extension, header menu and external interactions to read the local pairing file and send selections to the loopback service.
+Use Python 3.10+, JLCEDA Pro Desktop with its CLI and Codex Desktop under one Windows account with the same temporary directory. Keep one JLCEDA project window open. Unzip the [Windows bundle](https://github.com/cottman99/jlceda-agent-bridge/releases/download/v0.6.0a7.post2/jlceda-codex-windows-0.6.0a7.post2.zip) and run these commands in PowerShell from the extracted directory. The installer enables the extension, header menu and external interactions to read the local pairing file and send selections to the loopback service.
 
 ```powershell
 $dir = Join-Path $HOME ".jlceda-codex"
 py -3 -m venv $dir
 $agent = Join-Path $dir "Scripts\jlceda-agent.exe"
-& "$dir\Scripts\python.exe" -m pip install --no-index --find-links . "jlceda-agent-bridge==0.6.0a7.post1"
+& "$dir\Scripts\python.exe" -m pip install --no-index --find-links . "jlceda-agent-bridge==0.6.0a7.post2" "eda-bridge-runtime==0.6.0a7.post1"
 & $agent extension install --eext .\jlceda-copy-for-ai-0.6.5.eext
 & $agent codex --show-path
 ```
@@ -79,7 +81,7 @@ Keep the last printed **path**. The file appears when the service starts. It con
 
 If copying fails, avoid pasting stale clipboard data. Check external interactions, the pairing path and service status. HTTP 400 can indicate an older receiver. Upgrade both packages. For plain text, check Connected mode, the exact server name `eda-bridge-runtime` and normal paste.
 
-## Companion Ecosystem (`v0.6.0a7.post1`)
+## Companion Ecosystem
 
 | Package | EDA Domain |
 | :--- | :--- |
